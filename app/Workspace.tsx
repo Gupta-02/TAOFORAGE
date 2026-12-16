@@ -61,22 +61,7 @@ export default function Workspace({start}:{start:string}){
   try{await fn()}catch(e){fail((e as Error).message)}finally{wait(false)}
  }
  const refresh=async()=>setState(await api('state'))
- const enter=async()=>{
-  try{
-   if(!sessionStorage.taotoken){
-    sessionStorage.removeItem('taoWorkspace')
-    sessionStorage.taotoken=(await api('guest',{})).token
-   }
-   await refresh()
-  }catch{
-   // Vercel can serve the public demo before an API origin is configured.
-   // Keep the interactive shell usable and clearly local until the API is connected.
-   sessionStorage.taotoken='demo.local'
-   setDemoMode(true)
-   setState({name:'Vercel demo workspace',account:'guest.demo',role:'guest',live_subnet_count:0,items:[]})
-   setDatasets([{id:'synthetic-eight/v1',name:'Eight varied miners'}])
-  }
- }
+ const enter=async()=>{throw Error('Connect a TaoStats wallet to continue.')}
  function useWallet(token:string){
   sessionStorage.removeItem('taoWorkspace')
   sessionStorage.taotoken=token
@@ -96,14 +81,12 @@ export default function Workspace({start}:{start:string}){
   })
  },[state?.account])
  const notice=<div role="status">{demoMode&&<p className="lab-note">Demo mode: the production API is not configured for this deployment. Results are local simulations and are not persisted.</p>}{error&&<p className="error">{error}</p>}{busy&&'Working…'}</div>
- if(!state)return <div className="auth"><Brand/>{start==='demo'?
-  <>{notice}{error&&<><Button onClick={()=>action(enter)}>Retry</Button><Button variant="soft" onClick={()=>{sessionStorage.removeItem('taoWorkspace');location.reload()}}>Open personal workspace</Button></>}</>:
-  <div className="wallet-connect-card"><div className="wallet-connect-inner">
+ if(!state)return <div className="auth"><Brand/><div className="wallet-connect-card"><div className="wallet-connect-inner">
    <div className="wallet-connect-header"><span className="wallet-connect-mark" aria-hidden="true">τ</span>
     <h2>Connect wallet</h2><p>Choose a compatible wallet to access your TaoForge workspace.</p></div>
    <WalletConnect onConnected={useWallet}/>
    <div className="wallet-connect-footer"><span>Signature-only access. Never share your seed phrase.</span></div>
-  </div><BorderBeam duration={8} size={100}/></div>}</div>
+  </div><BorderBeam duration={8} size={100}/></div></div>
  const items=state.items,runs=items.filter(x=>x.kind==='run'),adapters=[{subnet:'SN 01',version:versions[0]},...items.filter(x=>x.kind==='adapter').reverse().map(x=>x.data)]
  const current=adapters[index]||adapters[0],trusted=isTrusted(current.version)
  const available=strategies.filter(s=>trusted?!['Quality mismatch','Boundary tie'].includes(s.id):scenarios.includes(s.id))
