@@ -27,6 +27,10 @@ type NativeWallet = {
 type NativeSession=Awaited<ReturnType<NativeWallet['enable']>>
 type Announcement = {info:{uuid:string,name:string},provider:WalletProvider}
 
+// TaoStats provides analytics, not a signing extension. TaoForge keeps the
+// Bittensor-native Talisman connector as its wallet entry point.
+const isTalisman=(name:string)=>/talisman/i.test(name)
+
 let selectedProvider:WalletProvider|undefined
 let nativeUnsubscribe:(()=>void)|undefined
 
@@ -121,7 +125,7 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
   window.dispatchEvent(new Event('eip6963:requestProvider'))
   const exposed=window as Window & {ethereum?:InjectedProvider,phantom?:{ethereum?:InjectedProvider}}
   const legacy=[...(exposed.ethereum?.providers??[exposed.ethereum]),exposed.phantom?.ethereum]
-  const readNative=()=>setNativeWallets((window as Window & {injectedWeb3?:Record<string,NativeWallet>}).injectedWeb3??{})
+  const readNative=()=>setNativeWallets(Object.fromEntries(Object.entries((window as Window & {injectedWeb3?:Record<string,NativeWallet>}).injectedWeb3??{}).filter(([name])=>isTalisman(name))))
   readNative()
   window.addEventListener('load',readNative)
   setInjected(Array.from(new Set(legacy)).flatMap((provider,index)=>{
@@ -199,14 +203,13 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
   }finally{setBusy(false)}
  }
 
- const available=[...wallets,...injected.filter(injectedWallet=>!wallets.some(wallet=>wallet.provider===injectedWallet.provider||wallet.name===injectedWallet.name))]
  return <section aria-label="Wallet options">
   <p>Available in this browser</p>
   {Object.keys(nativeWallets).length>0&&<div>
    <h3>Bittensor wallets</h3>
-   <div className="actions">{Object.entries(nativeWallets).map(([name,wallet])=><Button key={name}
+   <div className="actions">{Object.entries(nativeWallets).map(([name,wallet])=><Button variant="soft" key={name}
     disabled={busy} onClick={()=>openNative(wallet,name)}>{name}</Button>)}</div>
-   {nativeAccounts.map(account=><Button key={account.address} disabled={busy}
+   {nativeAccounts.map(account=><Button variant="soft" key={account.address} disabled={busy}
      onClick={()=>signNative(account.address)}>{account.name||'Account'} · {account.address.slice(0,6)}…{account.address.slice(-4)}</Button>)}
    {nativeAccounts.map(account=><form key={'transfer-'+account.address} className="wallet-transfer" onSubmit={async event=>{event.preventDefault();setBusy(true);setError('');setTransferResult(undefined);setTransferStatus('Preparing testnet transfer…');try{const result=await transferTestnet(account.address,destination,amount,setTransferStatus);setTransferResult(result)}catch(error){setError(error instanceof Error?error.message:'Testnet transfer failed.')}finally{setBusy(false)}}}>
     <h4>TAO testnet transfer</h4><p>Network: {BITTENSOR_TESTNET}</p>
@@ -217,11 +220,7 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
     {transferStatus&&<p role="status">{transferStatus}</p>}{transferResult&&<><p role="status">Finalized: {transferResult.hash}</p><TransactionTicket from={account.address} to={destination} amount={amount} hash={transferResult.hash} block={transferResult.block} network="Bittensor Testnet" events={transferResult.events}/></>}
    </form>)}
   </div>}
-  {available.length>0&&<h3>EVM wallets</h3>}
-  <div className="actions">{available.map(wallet=><Button key={wallet.id} disabled={busy}
-   onClick={()=>connect(wallet.provider,wallet.id)}>{wallet.name}</Button>)}
-  </div>
-  {available.length===0&&Object.keys(nativeWallets).length===0&&<p role="status">No compatible wallet detected. Enable a Bittensor or EVM wallet extension in this browser or open TaoForge in your wallet browser.</p>}
+  {Object.keys(nativeWallets).length===0&&<p role="status">Talisman is not detected. Install or enable the Talisman extension for Bittensor testnet access.</p>}
   {busy&&<p role="status">Waiting for wallet approval…</p>}
   {error&&<p role="alert">{error}</p>}
  </section>
