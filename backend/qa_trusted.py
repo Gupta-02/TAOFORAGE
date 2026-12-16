@@ -40,7 +40,12 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Reports',exact=True).first.click()
     page.get_by_role('button',name='Generate report snapshot').click()
     page.get_by_role('button',name='View PDF').click()
-    page.get_by_title('Assessment PDF').wait_for()
+    page.get_by_label('Assessment PDF preview').wait_for()
+    page.wait_for_function("""() => {const c=document.querySelector('.pdf-preview canvas');return c&&c.width>0&&c.height>0&&!document.querySelector('.pdf-preview [role=\"status\"]')}""")
+    original_width=page.locator('.pdf-preview canvas').evaluate('(canvas) => canvas.width')
+    page.get_by_role('button',name='Zoom in PDF').click()
+    page.wait_for_function('(width) => document.querySelector(".pdf-preview canvas")?.width > width',arg=original_width)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     with page.expect_download() as download:
         page.get_by_role('button',name='Download PDF').click()
     assert download.value.path().read_bytes().startswith(b'%PDF-')
@@ -55,7 +60,8 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Download PDF').click()
     assert download.value.path().read_bytes().startswith(b'%PDF-')
     page.get_by_role('button',name='View PDF').click()
-    page.get_by_title('Assessment PDF').wait_for()
+    page.get_by_label('Assessment PDF preview').wait_for()
+    page.wait_for_function("""() => {const c=document.querySelector('.pdf-preview canvas');return c&&c.width>0&&c.height>0&&!document.querySelector('.pdf-preview [role=\"status\"]')}""")
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors,errors
     print(f"Trusted browser workflow passed with controlled scoring and persisted PDF.")

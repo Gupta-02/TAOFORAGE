@@ -1,17 +1,21 @@
 # TaoForge feature audit
 
-**Implementation 73.1% · Verified 48.1%**
+**Implementation 75.0% · Verified 51.9%**
 
-54 capabilities: 26 completed and verified, 2 implemented without current acceptance, 23 partial, 3 missing.
+54 capabilities: 28 completed and verified, 1 implemented without current acceptance, 23 partial, 2 missing.
 
 Implementation = (complete + untested + 0.5 × partial) / 54. Verified = complete / 54. Equal capability weights; these are audit estimates, not code coverage. Unchanged bounded capabilities retain evidence from the pre-repair audit.
 
+**Expanded inventory including CoPay, wallets and transactions: 79 capabilities · 62.0% implemented · 39.2% verified.** CoPay adds 3 complete, 3 partial and 4 missing; wallet/transaction expansion adds 0 complete, 8 partial and 7 missing. The preserved 54-capability baseline above remains directly comparable to the 16 December acceptance report.
+
+## Historical 54-capability inventory
+
 | ID | Capability | Status | Evidence or remaining limitation |
 |---|---|---|---|
-| FE-01 | Landing, branding, marketing navigation | Completed and verified | Completed and verified. Wallet/brand browser smoke covers primary entry; marketing content uses sample outputs. |
-| FE-02 | Theme selection | Implemented, untested | Implemented, untested in this audit. Light, dark, system and localStorage; current audit did not rerun theme regression. |
+| FE-01 | Landing, branding, marketing navigation | Completed and verified | Chrome checked landing links, FAQ, workflow tabs and all nine preview buttons. Preview navigation was fixed to open its matching route. |
+| FE-02 | Theme selection | Completed and verified | Chrome verified dark, light and system theme controls, persistence after reload, and system-mode response to dark and light OS preferences. |
 | FE-03 | Overview and settings | Partial | Partial. Local counts and basic settings; no account preferences, alerts or operational dashboard. |
-| FE-04 | Public explorer navigation and search | Completed and verified | Completed and verified. Guest browser loads live testnet discovery without a session. Search exists; search behavior was not separately asserted. |
+| FE-04 | Public explorer navigation and search | Completed and verified | Chrome loaded public testnet discovery, filtered an empty search, opened SN1 finalized metagraph and exported JSON. |
 | FE-05 | Assessment pages and reports front-to-back | Completed and verified | Chrome controlled workflow, report PDF preview/download, reload and 390px overflow passed. |
 | FE-06 | Standalone miner/validator operations, staking, activity and transaction screens | Partial | Embedded stake, role and inclusion views exist. Dedicated operations screens and transaction lifecycle remain incomplete. |
 | BE-01 | REST and OpenAPI | Completed and verified | Completed and verified. Versioned routes plus compatibility prefix /api; FastAPI test client exercises the API directly. |
@@ -53,7 +57,7 @@ Implementation = (complete + untested + 0.5 × partial) / 54. Verified = complet
 | SE-03 | Audit events, rate limits and secret boundaries | Partial | Partial. Event records and enforced local counters exist; no production key lifecycle, retention, security review or distributed controls. |
 | SE-04 | Base Sepolia report receipt verification | Partial | Receipt checks include canonical block and finalized head, tested with HTTP fixtures. No live deployment or transaction was authorized. |
 | TE-01 | API/engine/database/security regression suite | Completed and verified | Completed and verified. Executable pytest coverage across declared local operations and mocked providers. |
-| TE-02 | Browser acceptance suite | Partial | Chrome controlled workflow, report preview/download, mobile overflow, simulated wallet selection and account-change invalidation, and queue restart passed. Broad browser coverage remains incomplete. |
+| TE-02 | Browser acceptance suite | Partial | Chrome controlled workflow, all preview/workspace navigation, baseline and result controls, report preview/exports, mobile menu, simulated wallet selection, queue restart and live public discovery passed. Full external integration control matrix remains incomplete. |
 | TE-03 | SDK/provider/real wallet/transactions end-to-end | Partial | Live Finney and testnet SDK reads passed through a local API. Live TaoStats, actual wallet extensions and transactions remain unverified. |
 | TE-04 | Production load, accessibility and concurrency matrix | Partial | PostgreSQL concurrency and SQLite crash tests passed. Chrome overflow and serious accessibility checks passed at 390, 768, 1280 and 1440 pixels on three routes. Broad load coverage remains. |
 | DE-01 | Next.js production artifact | Completed and verified | Completed and verified. Production build and bundled TypeScript stage pass. |
@@ -61,4 +65,39 @@ Implementation = (complete + untested + 0.5 × partial) / 54. Verified = complet
 | DE-03 | Observability, secret operations, backup and restore drills | Partial | PostgreSQL backup/restore passed; process metrics, health and worker heartbeat added. Central monitoring and secret rotation remain. |
 | DE-04 | Redis | Missing | Missing. SQL queue instead; Redis excluded from current implementation, no redis service. |
 | DO-01 | Local setup, API/contracts and demo documentation | Partial | Partial. Useful local material; some prior pages predate current chain features and lack verified SDK startup steps. |
-| DO-02 | Source baseline and versioned submission provenance | Missing | Missing. Git reports unborn master and untracked files; no commit history to attribute changes independently. |
+| DO-02 | Source baseline and versioned submission provenance | Completed and verified | Local root Git commit 503fec3 established a tracked source baseline. There is no configured remote or hosted workflow evidence. |
+
+## CoPay extension
+
+| ID | CoPay capability | Status | Evidence or limitation |
+|---|---|---|---|
+| CP-01 | Live resource catalog | Completed and verified | Deployed API returned 45 CoPay testnet resources; browser rendered the catalog; CoPay contract tests passed. |
+| CP-02 | Resource search and filters | Partial | Search, category filter and 30-item page limit exist; full browser pagination and filter acceptance remain. |
+| CP-03 | Validated read-only quotes | Completed and verified | Live testnet returned two payment rails; deployed browser displayed the quote and stated no purchase was made. |
+| CP-04 | Public account and ledger view | Partial | Public account read and credit summary work; complete purchase history UI is absent. |
+| CP-05 | Public books and MCP discovery | Completed and verified | Live testnet returned public books and five MCP tool definitions; no MCP research execution is claimed. |
+| CP-06 | Paid-fetch authorization | Missing | No wallet-signed purchase authorization or spending policy is implemented. |
+| CP-07 | Paid fetch execution | Missing | Disabled by default; no payment was made or paid response fetched. |
+| CP-08 | Shared-purchase reuse | Missing | Quote describes reuse eligibility but TaoForge does not execute or persist a reuse. |
+| CP-09 | Research agent and history | Partial | Authenticated read-only planning searches live catalog, saves free quote provenance, and isolates workspace history. Paid data synthesis and MCP execution remain absent. |
+| CP-10 | Payment verification and spending limits | Missing | No x402 verification or local spending ledger is implemented. |
+
+## Wallet and transaction expansion
+
+| ID | Wallet or transaction capability | Status | Evidence or limitation |
+|---|---|---|---|
+| WX-01 | EVM extension detection and connection | Partial | EIP-6963 and injected-provider flows passed simulations; real extension matrix remains unverified. |
+| WX-02 | Bittensor wallet detection and connection | Partial | Injected SS58 wallet path exists; real extension compatibility remains unverified. |
+| WX-03 | EVM signature challenge and replay protection | Partial | Challenge/verify tests pass; real wallet signature acceptance remains unverified. |
+| WX-04 | Bittensor signature challenge and replay protection | Partial | SS58 challenge/verify exists; real wallet acceptance remains unverified. |
+| WX-05 | Account switching, disconnect and reconnection | Partial | Simulated account-change invalidation passed; real device/extension switching remains unverified. |
+| WX-06 | TAO/alpha balance and portfolio | Partial | Read-only chain views exist; complete multi-account portfolio UI and history remain. |
+| TX-01 | TAO transfer lifecycle | Missing | No wallet-side signing, broadcast and verified receipt workflow. |
+| TX-02 | Stake lifecycle | Missing | Read-only stake data exists; no signed stake transaction flow. |
+| TX-03 | Unstake lifecycle | Missing | No signed unstake transaction flow. |
+| TX-04 | Delegate lifecycle | Missing | Read-only delegation data exists; no signed delegate transaction flow. |
+| TX-05 | Undelegate lifecycle | Missing | No signed undelegate transaction flow. |
+| TX-06 | Subnet alpha operations | Missing | No complete signed alpha operation workflow. |
+| TX-07 | Registration and validator operations | Partial | Testnet registration plans and inclusion reads exist; signing, dispatch matching and verified completion remain. |
+| TX-08 | Weight-setting operations | Missing | No approved signed weight-setting flow. |
+| TX-09 | Base Sepolia report attestation | Partial | Preparation and receipt fixtures exist; live deployment and authorized transaction remain unverified. |

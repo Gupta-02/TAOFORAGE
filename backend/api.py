@@ -5,6 +5,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from fastapi.responses import Response
 from reporting import render_pdf
+from copay_client import (CoPayUnavailable, catalog as copay_catalog,
+                          quote_resource as copay_quote_resource, account as copay_account,
+                          stats as copay_stats, mcp_tools as copay_mcp_tools)
 from request_limits import consume, define_buckets
 from subnet_catalog import NETWORK, DiscoveryUnavailable, catalog, test_catalog, local_catalog
 from taostats_client import configured as taostats_configured, subnet_details, subnet_metrics, subnet_neurons, subnet_history, network_stats, TaostatsUnavailable
@@ -771,7 +774,8 @@ def create_report(key:int,user=Depends(identity),request_id:str|None=Header(defa
         for kind,data in entries:
             if data["run"]==key and kind not in latest:
                 latest[kind]=data
-        snapshot=dict(**original,run=key,simulation=not bool(original["result"].get("evidence")),fix=latest.get("fix"),replay=latest.get("replay"))
+        snapshot=dict(**original,run=key,generated_at=datetime.now(timezone.utc).isoformat(),
+                      simulation=not bool(original["result"].get("evidence")),fix=latest.get("fix"),replay=latest.get("replay"))
         if not request_id: return {"id":save(conn,user.name,"report",snapshot)}
         try:
             with conn.begin_nested():
@@ -866,6 +870,100 @@ async def taostats_subnet(netuid:int,view:Literal['overview','metrics','neurons'
 @router.get('/integrations/taostats/network')
 async def taostats_network():
     return await public_stats(network_stats)
+
+@router.get('/integrations/copay/catalog')
+async def public_copay_catalog():
+    consume(db,buckets,'copay-catalog',30)
+    try:
+        return await copay_catalog()
+    except CoPayUnavailable as error:
+        raise HTTPException(error.status,str(error)) from error
+
+class CoPayQuoteInput(BaseModel):
+    params:dict[str,str]=Field(default_factory=dict)
+    max_age_seconds:int|None=Field(default=None,ge=0,le=86400)
+    max_wait_seconds:int=Field(default=0,ge=0,le=60)
+    max_price_usd:Decimal|None=Field(default=None,ge=0,le=100)
+    rail:str|None=None
+
+@router.post('/integrations/copay/quote/{resource_id}')
+async def public_copay_quote(resource_id:str,body:CoPayQuoteInput):
+    consume(db,buckets,'copay-quote',30)
+    try:
+        return await copay_quote_resource(resource_id,body.params,body.max_age_seconds,
+                                          body.max_wait_seconds,body.max_price_usd,body.rail)
+    except ValueError as error:
+        raise HTTPException(422,str(error)) from error
+    except CoPayUnavailable as error:
+        raise HTTPException(error.status,str(error)) from error
+
+@router.get('/integrations/copay/account/{address}')
+async def public_copay_account(address:str):
+    consume(db,buckets,'copay-account',20)
+    try: return await copay_account(address)
+    except ValueError as error: raise HTTPException(422,str(error)) from error
+    except CoPayUnavailable as error: raise HTTPException(error.status,str(error)) from error
+
+@router.get('/integrations/copay/stats')
+async def public_copay_stats():
+    consume(db,buckets,'copay-stats',20)
+    try: return await copay_stats()
+    except CoPayUnavailable as error: raise HTTPException(error.status,str(error)) from error
+
+@router.get('/integrations/copay/mcp/tools')
+async def public_copay_mcp_tools():
+    consume(db,buckets,'copay-mcp',20)
+    try: return await copay_mcp_tools()
+    except CoPayUnavailable as error: raise HTTPException(error.status,str(error)) from error
+
+class CoPayResearchInput(BaseModel):
+    question:str=Field(min_length=3,max_length=240,pattern=r'\S')
+
+@router.post('/integrations/copay/research')
+async def copay_research_plan(body:CoPayResearchInput,user=Depends(identity)):
+    """Persist a sourced, free quote plan. Never invoke paid fetch or payment tools."""
+    consume(db,buckets,'copay-quote',30)
+    try:
+        listing=await copay_catalog()
+        terms=[term.lower() for term in body.question.split() if len(term)>2][:12]
+        rows=[]
+        for resource in listing['resources']:
+            haystack=' '.join(str(resource.get(key,'')) for key in ('id','title','description','tags')).lower()
+            if resource.get('method')=='GET' and terms and any(term in haystack for term in terms):
+                rows.append(resource)
+            if len(rows)>=3: break
+        if not rows:
+            return {'question':body.question,'source':listing['source'],
+                    'observed_at':listing['observed_at'],'recommendations':[],
+                    'message':'No matching read-only CoPay resources. No purchase or research record was created.'}
+        recommendations=[]
+        for resource in rows:
+            params=(resource.get('example') or {}).get('query') or {}
+            try:
+                priced=await copay_quote_resource(resource['id'],params,0,0)
+                recommendations.append({'resource_id':resource['id'],'title':resource['title'],
+                    'params':params,'quote':priced['quote'],'source':priced['source'],
+                    'observed_at':priced['observed_at'],'status':'quoted_only'})
+            except (ValueError,CoPayUnavailable) as error:
+                recommendations.append({'resource_id':resource['id'],'title':resource['title'],
+                    'status':'quote_unavailable','error':str(error)})
+        data={'question':body.question,'source':listing['source'],
+              'observed_at':datetime.now(timezone.utc).isoformat(),
+              'recommendations':recommendations,'payment_status':'disabled',
+              'interpretation':'Catalog matches and free quotes only; no paid content was retrieved.'}
+        with db.begin() as conn:
+            row_id=save(conn,user.name,'copay_research',data)
+        return {'id':row_id,**data}
+    except CoPayUnavailable as error:
+        raise HTTPException(error.status,str(error)) from error
+
+@router.get('/integrations/copay/research')
+def copay_research_history(user=Depends(identity)):
+    with db.connect() as conn:
+        rows=conn.execute(select(records.c.id,records.c.data,records.c.created).where(
+            records.c.owner==user.name,records.c.kind=='copay_research').order_by(
+            records.c.id.desc()).limit(30)).all()
+    return [{'id':row.id,'created':row.created,**row.data} for row in rows]
 
 @router.get('/integrations/taostats/account/{address}')
 async def taostats_account(address:str,view:Literal['history','portfolio','validator']='history',

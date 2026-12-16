@@ -1,5 +1,38 @@
 # TaoForge execution progress
 
+## Current resumption checkpoint · 16 December 2026
+
+Final update: the contrast-corrected web image built and deployed, `node qa_accessibility.cjs` passed all 12 route/viewport checks, `node qa_controls.cjs` passed again, and the finished landing page was visually inspected in the in-app browser. Final network-enabled `python qa_post_audit.py` passed controlled scoring/PDF, public testnet, simulated wallets and queue/worker restart. Continue with the unimplemented CoPay payment architecture, research history, general external validator adapters and historical executable restoration.
+
+Cursor deployment fix: final browser asset probe found `/cursor.svg` returning 404. `Dockerfile.web` now copies `public/` into the runtime stage. Rebuild/deploy passed; `/cursor.svg` returned `200 image/svg+xml` and full deployed `qa_controls.cjs` passed again with its new asset assertion. This is the actual final deployed state.
+
+Docker Desktop recovered. Rebuilt API, worker and web, retaining the existing PostgreSQL password, volume `taoforgeaccept_pgdata` and 30 report records. All four services healthy on port 13001. Deployed Chrome `node qa_controls.cjs` passed PDF rendering/zoom, CoPay catalog/quote, 20 routes, scoring/replay and mobile testnet discovery. `pytest -q` passed 50 tests. `qa_sandbox.py` and `qa_offline.py` passed. The latest user-directed palette/cursor update replaced violet UI accents with accessible red, made primary buttons black, and added `public/cursor.svg`. The first accessibility run found contrast failure; light red was darkened to `#b91c24`. The web rebuild and final accessibility rerun are the next required verification. `qa_post_audit.py` failed in the local Next dev harness due OneDrive `.next/dev` EPERM; the deployed suite passed. CoPay paid fetch, research agent, external adapter generalization and historical executable restoration remain incomplete. Do not claim 100%.
+
+## Current checkpoint · 16 December 2026
+
+The landing preview navigation defect is fixed. `node qa_controls.cjs` passed
+all nine preview routes, eleven workspace routes, local scoring, replay,
+reports, public testnet discovery and mobile menu. The in-app PDF iframe was
+blank; `app/PdfPreview.tsx` now renders the actual PDF through PDF.js with
+page/zoom controls. `reporting.py` now generates a structured two-page PDF;
+`qa_report_content.py` extracted all required sections from synthetic and
+controlled validator examples. `python qa_post_audit.py` passed after the
+viewer refactor, including mobile PDF preview and zoom. `pytest -q` passed 40
+tests before CoPay additions.
+
+CoPay was absent. Verified the public GitHub gateway source and testnet API.
+Added read-only catalog, validated quotes, account/books and hosted MCP tool
+discovery in `copay_client.py`, API routes, and `app/CoPayPanel.tsx`. Payment
+remains disabled. `test_copay.py` passed 10 tests; `qa_copay_live.py` read 45
+resources, two quote rails, five MCP tools and public statistics without
+payment. Frontend typecheck passed. The newest CoPay UI/PDF zoom Docker build
+was interrupted when Docker Desktop's Linux pipe disappeared. Existing
+container status is unverified. Next: restart Docker Desktop, rebuild API/web,
+preserve the existing PostgreSQL password and data, run `qa_controls.cjs` and
+in-app browser checks, then update the consolidated report and required
+`TAOFORGE_100_PERCENT_COMPLETION_REPORT.md` honestly. CoPay paid fetch,
+research agent and x402 remain incomplete and require separate authorization.
+
 ## Acceptance run · 16 December 2026
 
 Rechecked the repository and the previous 54-capability baseline. The initial
@@ -21,8 +54,8 @@ accessibility check found low contrast on the landing page, which was fixed.
 The final container rebuild and accessibility rerun passed. All four Compose
 services were healthy. A live testnet metagraph read returned 256 neurons at
 finalized block 8670707 through Docker. The 54-capability estimate is now
-73.1% implemented and 48.1% verified. Current remaining work appears in
-MISSING_FEATURES.md.
+75.0% implemented and 50.0% verified after local baseline commit 503fec3.
+Current remaining work appears in MISSING_FEATURES.md.
 
 ## Post-audit repair checkpoint · 16 December 2026
 

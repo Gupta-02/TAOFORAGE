@@ -1,5 +1,17 @@
 # TaoForge post-repair test results
 
+## 16 December final gap-closure acceptance
+
+The deployed Chrome suite `node qa_controls.cjs` exited 0 after checking the red accent, black primary buttons, custom cursor, 9 preview routes, 11 workspace routes, CoPay live catalog and quote, PDF canvas and zoom, assessment/replay, testnet discovery and mobile menu. `pytest -q` exited 0 with 50 passed and one deprecation warning. Security and worker regression selection passed 16 tests. `qa_report_content.py` extracted two readable pages for each of two reports. `qa_sandbox.py` passed CPU, memory, PID, network, filesystem, malformed-output, timeout and cancellation checks. `qa_offline.py` passed two isolated scorer versions and old-version replay. Live read-only `qa_copay_live.py` returned 45 resources, two rails and five MCP tools. `npm run typecheck` passed. Production API and web images built, Compose configuration validated, and all four local services were healthy. PostgreSQL retained 30 report rows on the same volume after service recreation.
+
+`python qa_post_audit.py` failed on rerun because OneDrive denied a `.next/dev` manifest rename (`EPERM`), yielding a temporary 500. The deployed Chrome suite passed separately. The first `qa_copay_live.py` attempt was blocked by restricted DNS; the network-enabled rerun passed. The first `qa_accessibility.cjs` run found insufficient contrast for the new red selected navigation/status text at 1440px; the red was darkened and the final rerun is reported below. These failures are retained rather than silently discarded.
+
+Final `node qa_accessibility.cjs`: exit 0, all 12 checks passed on landing, subnet explorer and ForgeLab at 390, 768, 1280 and 1440 pixels. Final `node qa_controls.cjs`: exit 0 after the contrast fix, including the computed red accent, black primary button and custom cursor. The updated app was opened and visually inspected in the in-app browser.
+
+Final `python qa_post_audit.py` with network access: exit 0. Controlled scoring and persisted PDF passed; public testnet, simulated wallet providers, signed login, account-change invalidation and icon passed; Chrome queue outage, reload, worker restart and both completed runs passed. The earlier local EPERM and restricted-network failures remain documented above. Final deployed health: all four Compose services healthy; the PostgreSQL `records` count rose from 30 after restart to 50 after browser acceptance generated additional records.
+
+The final cursor asset check initially found HTTP 404 in the production container even though the CSS referenced it. Root cause: `Dockerfile.web` omitted `public/` from the runtime stage. Added the copy and a regression assertion to `qa_controls.cjs`. Rebuilt/redeployed web, `curl.exe` returned `200 image/svg+xml`, and the full deployed `node qa_controls.cjs` rerun exited 0.
+
 16 December 2026, Asia/Calcutta. Commands run locally unless noted.
 
 | Command | Result |
@@ -20,6 +32,7 @@
 | `Invoke-RestMethod http://127.0.0.1:13001/api/health` | Compose web proxy returned healthy API with Bittensor SDK 11.3.11 and core 0.1.19 installed. |
 | `Invoke-RestMethod http://127.0.0.1:13001/api/v1/chain/test/subnets/1/metagraph` | Live read-only testnet returned 256 neurons at finalized block 8670707 through Docker. |
 | `node qa_accessibility.cjs` | Twelve checks passed at 390, 768, 1280 and 1440 pixels on landing, explorer and ForgeLab entry. No horizontal overflow or serious axe violations. |
+| `git commit -m "Establish TaoForge implementation and acceptance baseline"` | Local root commit 503fec3 tracked 151 source and documentation files. No remote push. |
 
 ## Selected final output
 

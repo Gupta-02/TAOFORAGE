@@ -1,115 +1,104 @@
-# TaoForge local demo
+# TaoForge
 
-Current acceptance evidence and remaining limits are in
-`TAOFORGE_FINAL_IMPLEMENTATION_REPORT.md`. The offline validator workflow
-accepts operator approved OCI images and runs only through the isolated worker.
-The local acceptance command is `.venv\\Scripts\\python.exe qa_offline.py`.
+<p align="center">
+  <img src="app/icon.svg" alt="TaoForge" width="96" height="96">
+</p>
 
-Open http://127.0.0.1:3000 and choose Start Testing. The guest session is tab-scoped. For later access, connect a wallet before running assessments. Account sessions expire after 24 hours. End the session via the profile menu.
+<p align="center"><strong>Economic security infrastructure for Bittensor.</strong></p>
 
-## Restart on Windows
+<p align="center">Stress-test incentive mechanisms, replay adversarial behavior, and verify mitigations with reproducible evidence.</p>
 
-From the project directory in two PowerShell terminals run these commands separately.
+<p align="center"><a href="https://github.com/Gupta-02/TAOFORAGE/actions">CI</a> · <a href="md/API_SPECIFICATION.md">API</a> · <a href="md/TAOFORGE_STARTUP_GUIDE.md">Setup guide</a> · <a href="md/TAOFORGE_ARCHITECTURE.md">Architecture</a> · <a href="md/HACKATHON_POSITIONING.md">Hackathon map</a></p>
 
-1. `.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8010`
-2. `npm.cmd run start`
+## What TaoForge does
 
-To rebuild after source edits stop the frontend and run `npm.cmd run build` before starting it again. For a fresh checkout use Node 22, Python 3.13, `npm.cmd ci`, `python -m venv .venv`, `.venv\Scripts\python.exe -m pip install -r requirements.txt` and the build command.
+TaoForge is a local-first developer platform for analyzing Bittensor validator scoring behavior. It combines public subnet discovery with controlled, synthetic evaluation workflows:
 
-## Verification
+- discover and register public Bittensor subnets;
+- register versioned, operator-approved validator adapters;
+- run deterministic honest baselines and adversarial scenarios in ForgeLab;
+- compare scores, rankings, and evidence across runs;
+- replay historical executions and verify proposed fixes;
+- export structured JSON and readable PDF reports; and
+- connect wallet identity without asking for seed phrases or private keys.
 
-Run `.venv\Scripts\python.exe -m pytest -q` for property and API checks. With the servers running, Chrome installed and Python Playwright available, `python qa.py` exercises the UI and saves local screenshots. This creates a test account and guest records. Default storage is taoforge-local.db in the user's home directory. Avoid storing sensitive data.
+Scoring and adversarial observations are local simulations unless an explicitly approved, isolated validator artifact is configured. Local findings are not claims about on-chain emissions or financial loss.
 
-## Simulation
+## Quick start
 
-In ForgeLab run baseline and assessment with the default quality of 68. The cached response fixture substitutes 96 for miner 1. Replay compares the saved output to a fresh calculation. Fix Verification takes the lower of observation and quality. Download a report from Reports. See ARCHITECTURE.md for limits. Discovery reads public chain metadata. Scoring and adversarial observations remain local simulations.
-## PDF and JSON reports
-In Reports choose Generate report snapshot. Use View PDF to open the saved PDF in the workspace or download PDF and JSON copies. The API health check is /api/health and interactive API documentation is /api/docs.
-## Discovery and registration
-Open Subnet Explorer and select Discover Finney subnets. Filter by name or netuid, then select Register. The saved entry shows the finalized block hash, observed time, chain registration block, and tempo. Registration adds an owner-scoped local record and does not submit a blockchain transaction. Run python qa_finney.py with both servers running to verify live discovery and persistence.
+Requirements: Node.js 22, Python 3.13, and Docker Desktop for the containerized stack.
 
-The showcase network selector defaults to the public Bittensor testnet.
-Choose Discover testnet subnets to read its finalized chain metadata. Mainnet
-remains available in the selector. Each network has separate registrations.
-This does not change browser wallet settings or submit transactions. Taostats
-enrichment is available for mainnet records only. ForgeLab scoring remains local
-simulation on either network.
+```powershell
+npm.cmd ci
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm.cmd run build
+```
 
-## Taostats
+For a Windows development run, use two PowerShell terminals:
 
-Create or manage a key at https://taostats.io/pro/api-keys. The API server reads
-`TAOSTATS_API_KEY` from its environment. Never paste the key into chat, source
-files, or browser URLs. On Windows, stop the existing local API server and run
-`powershell -File .\start-taostats-api.ps1` from the project directory. The
-script prompts for the key with hidden input and keeps it in the server process
-environment for that session. Start the frontend as described above.
+```powershell
+# terminal 1
+.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8010
 
-Open Integrations to check whether a key is configured. In Subnet Explorer,
-expand a registered subnet and select Load Taostats data to verify access.
-Requests use the official read-only v1 identity and pool endpoints. Pool amounts
-are shown in RAO. A configured key does not establish validator code access or
-enable live scoring. A real key is required to verify the provider connection.
+# terminal 2
+npm.cmd run dev
+```
 
-New simulation runs record an engine fingerprint. Replays and verification
-reject older runs without a matching fingerprint; run a new assessment to
-produce verifiable evidence.
-## Local CLI
-Use python taoforge.py --help. The CLI uses TAOFORGE_TOKEN and accepts no external host URL. Supported commands include subnet list/discover/register, assess run with a synthetic JSON specification, and report export using a saved snapshot ID. The CLI refuses to overwrite existing output files.
+Open <http://127.0.0.1:3000>. The API health endpoint is <http://127.0.0.1:8010/api/health>; interactive OpenAPI documentation is available at `/api/docs`.
 
+The complete startup and Docker instructions are in [TAOFORGE_STARTUP_GUIDE.md](md/TAOFORGE_STARTUP_GUIDE.md).
 
-## Base Sepolia report attestation
+## Verify the project
 
-Run npm.cmd run contract:compile to generate artifacts/ReportRegistry.json with
-the ABI and deployment bytecode. Run npm.cmd run contract:test for the ABI check.
-Deploy ReportRegistry to Base Sepolia (chain ID 84532) using an operator-controlled
-wallet and trusted deployment tooling. Set BASE_ATTESTATION_CONTRACT to the
-deployed contract address in the API server environment, then restart the API.
-Open a saved report and connect a wallet to request an attestation. Review the
-network, contract and transaction fee before approving. The server verifies the
-mined event through the public Base Sepolia RPC. The contract publishes a hash
-and wallet address. Report contents remain in the local database.
+```powershell
+npm.cmd run typecheck
+set PYTHONPATH=backend
+.venv\Scripts\python.exe -m pytest backend -q
+```
 
-No contract is deployed by the application. This is a testnet-only registry.
-Attestations do not prove the correctness of the underlying scoring or bridge
-Bittensor transactions to Base. A mined receipt has not been checked for finality.
+The tests use local databases and synthetic fixtures. They do not submit Bittensor transactions, spend TAO, or make paid CoPay requests.
 
-## Bittensor testnet hotkey registration
+## Repository map
 
-Register a discovered testnet subnet locally in Subnet Explorer and prepare a
-hotkey plan with the public SS58 address and maximum test TAO burn. The UI
-produces commands for the official btcli. Check the installed CLI help and
-supported flags, select the intended coldkey and review the dry run before
-submitting. The application never asks for a seed phrase or signs or broadcasts
-this transaction. Registration spends test TAO and may fail if the fee exceeds
-the cap. No live registration was submitted during testing.
+| Area | Location |
+| --- | --- |
+| Next.js interface and workspace pages | [`app/`](app/) |
+| FastAPI application | [`backend/api.py`](backend/api.py) |
+| Assessment engine and worker | [`backend/engine.py`](backend/engine.py), [`backend/assessment_worker.py`](backend/assessment_worker.py) |
+| Validator isolation and artifacts | [`validator_sandbox.py`](validator_sandbox.py), [`scoring_artifacts.py`](scoring_artifacts.py) |
+| Bittensor and TaoStats adapters | [`backend/bittensor_chain.py`](backend/bittensor_chain.py), [`backend/taostats_client.py`](backend/taostats_client.py) |
+| CoPay read-only integration | [`backend/copay_client.py`](backend/copay_client.py), [`app/CoPayPanel.tsx`](app/CoPayPanel.tsx) |
+| Database migrations | [`backend/migrations/`](backend/migrations/) |
+| Containers and deployment | [`compose.yaml`](compose.yaml), [`Dockerfile.web`](Dockerfile.web), [`Dockerfile.api`](Dockerfile.api) |
+| Automated tests and QA scripts | [`backend/test_engine.py`](backend/test_engine.py), [`backend/qa_offline.py`](backend/qa_offline.py) |
+| Product and integration guides | [`md/`](md/) |
+| Hackathon capability map | [`HACKATHON_POSITIONING.md`](HACKATHON_POSITIONING.md) |
+| Organization indexes | [`frontend/`](frontend/), [`backend/`](backend/), [`contracts/`](contracts/), [`public/`](public/), [`md/`](md/) |
 
-## Audit and checks
+Generated logs, screenshots, build output, local databases, and secrets are excluded from version control. See [`.gitignore`](.gitignore).
 
-See FEATURE_AUDIT.md, FEATURE_TEST_RESULTS.md and TAOFORGE_COMPLETION_REPORT.md
-for the current scope and verified limitations. With both servers running,
-execute qa_workflow.py for the browser workflow. Run python -m pytest -q for
-the API tests. Browser tests create local records.
+## Integrations and safety boundaries
 
+- **Bittensor:** public discovery and read-only chain metadata are supported. Local registration records do not submit transactions.
+- **Wallets:** supported browser extensions sign an application challenge; TaoForge never requests a seed phrase or private key.
+- **TaoStats:** provider access is server-side and requires `TAOSTATS_API_KEY`; credentials never belong in source files or URLs.
+- **CoPay:** catalog, quotes, and research planning are read-only. Paid fetch and payment signing remain disabled by default.
+- **Base Sepolia:** report attestation is an operator-controlled testnet flow and is separate from Bittensor scoring.
+- **External validators:** execution is restricted to approved, version-pinned artifacts and isolated workers. Do not enable external code until the security acceptance checks pass.
 
-## Wallets and public browsing
+Read [TAOFORGE_INTEGRATION_GUIDE.md](md/TAOFORGE_INTEGRATION_GUIDE.md) for configuration boundaries and [EXECUTION_SECURITY.md](md/EXECUTION_SECURITY.md) for the sandbox model.
 
-Open /subnets to discover Finney or Bittensor testnet without creating a session.
-The wallet picker supports extension-injected Bittensor signRaw and EVM personal_sign.
-Bittensor login accepts prefix-42 SS58 Sr25519 and Ed25519 accounts. The EVM
-picker discovers announced and legacy injected EVM providers. QR relay and
-wallets with only Solana or other non-EVM protocols are outside this integration.
-No private key or seed phrase is required.
+## Current status
 
-The server binds the challenge to TAOFORGE_WALLET_ORIGIN (default
-http://127.0.0.1:3000), the address, and a five-minute nonce. Set that environment
-variable to the exact frontend origin if deploying under a different address.
-The server verifies the signature and consumes the nonce before issuing a
-workspace session. Existing workspace records and API accounts are preserved.
-A wallet session uses its own identity, so legacy account data is not silently
-transferred. Use the guest flow for a temporary sandbox.
+TaoForge is an active hackathon build. The implementation is functional for local simulation, public subnet discovery, wallet sessions, reports, and read-only integrations. Live validator source access, paid integrations, and financial transactions remain explicitly bounded or incomplete. Evidence-backed status is maintained in [FEATURE_AUDIT.md](md/FEATURE_AUDIT.md), [FEATURE_TEST_RESULTS.md](md/FEATURE_TEST_RESULTS.md), and [MISSING_FEATURES.md](md/MISSING_FEATURES.md).
 
-Public TaoStats mainnet views use the server's TAOSTATS_API_KEY. Overview,
-emission, a bounded metagraph sample and network statistics display provider
-data and fetch timestamps. The service caches successful responses for one
-minute and respects upstream Retry-After. Credentials and upstream response
-bodies are kept out of client errors.
+## Deployment layout
+
+The intended hosted layout keeps the Next.js frontend on Vercel and runs the FastAPI API, worker, and PostgreSQL database on Render. Deploy the backend with [`render.yaml`](render.yaml), then set the Vercel environment variable `TAOFORGE_API_ORIGIN` to the public Render API URL and redeploy the frontend. Set `TAOFORGE_WALLET_ORIGIN` on Render to the exact Vercel URL used by the wallet login challenge.
+
+Render’s private service hostname is used only for the worker and database path. Wallet, TaoStats, and any payment credentials must be configured as server-side environment variables; never commit them.
+
+## License
+
+No open-source license has been selected yet. Treat the repository as source-available for evaluation until a license is added.
