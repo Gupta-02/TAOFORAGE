@@ -26,7 +26,7 @@ nav{gap:27px;margin-right:13px}
 .badge b{font:bold 19px Georgia;color:var(--accent)}
 h1,h2{letter-spacing:-.072em;font-weight:495;line-height:1.04}
 h1{font-size:clamp(44px,5.9vw,86px);margin:30px auto 22px}
-h1 svg{display:inline-block;width:.9em;vertical-align:baseline;color:var(--accent)}
+h1 svg{display:inline-block;width:1.05em;vertical-align:baseline;color:var(--accent)}
 .hero p{font-size:17px;line-height:1.85;max-width:735px;margin:auto;text-wrap:balance;letter-spacing:-.018em;color:color-mix(in srgb,var(--fg) 79%,var(--bg))}
 .actions{justify-content:center;gap:10px;margin-top:30px;flex-wrap:wrap}
 .scene{margin:auto;width:calc(100% - 48px);max-width:1500px;border-radius:28px;overflow:hidden;position:relative;padding:54px 5% 0}
