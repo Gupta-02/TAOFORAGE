@@ -1,6 +1,6 @@
 'use client'
 import {useMemo} from 'react'
-import {Download,ExternalLink,Printer} from 'lucide-react'
+import {Download,ExternalLink,Printer,ArrowRight} from 'lucide-react'
 import {Button} from './ui'
 type Props={from:string;to:string;amount:string;hash:string;block:string;network:string;events:string[]}
 const short=(v:string)=>v.length>18?v.slice(0,10)+'…'+v.slice(-8):v
@@ -14,6 +14,6 @@ export default function TransactionTicket({from,to,amount,hash,block,network,eve
  return <section className="transaction-ticket" aria-label="Verified transaction ticket">
   <div className="ticket-main"><p className="ticket-kicker">TAOFORGE · PROOF OF EXECUTION</p><h3>On-chain transaction certificate</h3><p className="ticket-serial">{serial}</p><div className="ticket-amount">{amount} <span>TAO</span></div><dl><dt>Network</dt><dd>{network}</dd><dt>Sender</dt><dd>{short(from)}</dd><dt>Recipient</dt><dd>{short(to)}</dd><dt>Block</dt><dd>{short(block)}</dd><dt>Status</dt><dd className="ticket-verified">FINALIZED · DISPATCH SUCCESS</dd><dt>Extrinsic</dt><dd>{short(hash)}</dd></dl><p className="ticket-events">{events.join(' · ')}</p></div>
   <aside className="ticket-stub"><strong>TAOFORGE</strong><span>VERIFIED</span><b>{serial}</b><small>{network}</small><a href={explorer} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Open explorer</a></aside>
-  <div className="ticket-actions"><Button onClick={()=>window.print()}><Printer size={16}/> Print ticket</Button><Button variant="soft" onClick={downloadPng}><Download size={16}/> Download image</Button></div>
+  <div className="ticket-actions"><Button onClick={()=>window.print()}><Printer size={16}/> Print ticket</Button><Button variant="soft" onClick={downloadPng}><Download size={16}/> Download image</Button><a className="btn soft" href="/workspace/ticket-vault"><ArrowRight size={16}/> Ticket Vault</a><a className="btn soft" href="/workspace/overview">Dashboard</a></div>
  </section>
 }
