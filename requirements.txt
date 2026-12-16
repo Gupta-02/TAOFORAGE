@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic>=2
+pytest
+hypothesis
+httpx
+psycopg[binary]
+reportlab>=4,<5
+websockets>=15,<17
+xxhash>=3,<4
+eth-account>=0.13,<0.14
+py-sr25519-bindings>=0.2,<0.3
+pycryptodome>=3.20,<4

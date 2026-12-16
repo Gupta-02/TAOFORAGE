@@ -1,0 +1,9 @@
+# TaoForge architecture
+
+The Next.js frontend (`app/`) provides public discovery, wallet connection and workspace workflows. `app/Workspace.tsx` routes local assessment, replay, mitigation and reporting; `app/CoPayPanel.tsx` provides optional read-only marketplace research. The API (`api.py`) uses FastAPI and SQLAlchemy, with checksummed migrations in `database_migrations.py` and `migrations/`. PostgreSQL is the Compose database; local development can use SQLite. `assessment_worker.py` processes persisted jobs with leases, retries and fenced result commits. Report generation uses persisted assessment records and `reporting.py`.
+
+The scoring boundary separates bundled deterministic policies from operator-approved OCI images. The OCI runner is opt-in and uses non-root execution, CPU/RAM/PID limits, read-only root filesystem, bounded temporary storage, no network, dropped capabilities, secret isolation, wall-time limits and structured output validation. It is not a general host process launcher. Replay stores pinned inputs and policy provenance; full restoration of arbitrary historical executable runtimes is still incomplete.
+
+Public Bittensor SDK reads, optional TAO Stats analytics and optional CoPay marketplace reads are distinct sources. Chain observations never imply access to private validator scoring code. CoPay catalog matches and quotes do not imply purchased data. Wallet challenges protect workspace identity; an EVM wallet cannot authorize native Bittensor transactions. Financial transaction flows and payment verification remain incomplete and disabled by default.
+
+The current scope and evidence are tracked in [FEATURE_AUDIT.md](FEATURE_AUDIT.md), [FEATURE_TEST_RESULTS.md](FEATURE_TEST_RESULTS.md) and [TAOFORGE_EXECUTION_PROGRESS.md](TAOFORGE_EXECUTION_PROGRESS.md). Do not use the historical baseline percentage as a production readiness claim.

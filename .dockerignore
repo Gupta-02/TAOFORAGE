@@ -1,0 +1,11 @@
+.git
+.env*
+.venv
+.next
+node_modules
+__pycache__
+*.db
+*.log
+artifacts
+build
+*.egg-info

@@ -1,0 +1,7 @@
+{
+  "subnet": "SN 01",
+  "version": "Local simulation v1",
+  "scenario": "Cached response",
+  "quality": 68,
+  "dataset": "synthetic-eight/v1"
+}
