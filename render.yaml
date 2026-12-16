@@ -32,7 +32,10 @@ services:
   - type: worker
     name: taoforge-worker
     runtime: docker
-    plan: free
+    # Render does not offer a free tier for background workers. Keep this
+    # explicitly on the lowest paid worker plan so the durable queue is not
+    # silently omitted from production.
+    plan: starter
     dockerfilePath: ./Dockerfile.api
     dockerContext: .
     dockerCommand: python assessment_worker.py
