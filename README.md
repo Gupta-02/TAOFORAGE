@@ -73,6 +73,7 @@ The tests use local databases and synthetic fixtures. They do not submit Bittens
 | Automated tests and QA scripts | [`test_engine.py`](test_engine.py), [`qa_offline.py`](qa_offline.py) |
 | Product and integration guides | `TAOFORGE_*.md`, `*_INTEGRATION.md`, `*_GUIDE.md` |
 | Hackathon capability map | [`HACKATHON_POSITIONING.md`](HACKATHON_POSITIONING.md) |
+| Organization indexes | [`frontend/`](frontend/), [`backend/`](backend/), [`contracts/`](contracts/), [`public/`](public/), [`md/`](md/) |
 
 Generated logs, screenshots, build output, local databases, and secrets are excluded from version control. See [`.gitignore`](.gitignore).
 
