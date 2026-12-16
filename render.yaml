@@ -21,7 +21,11 @@ services:
           name: taoforge-db
           property: connectionString
       - key: TAOFORGE_WALLET_ORIGIN
-        sync: false
+        value: https://tao-forge-alpha.vercel.app
+      - key: TAOFORGE_ENV
+        value: production
+      - key: TAOFORGE_CORS_ORIGINS
+        value: https://tao-forge-alpha.vercel.app
       - key: COPAY_ORIGIN
         value: https://copay-testnet.akuti.xyz
 
@@ -37,4 +41,6 @@ services:
         fromDatabase:
           name: taoforge-db
           property: connectionString
+      - key: TAOFORGE_ENV
+        value: production
 
