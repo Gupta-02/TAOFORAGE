@@ -3,6 +3,7 @@
 [data-mode=dark]{color-scheme:dark;--bg:#000;--fg:#fff;--muted:#a3a3a3;--surface:#0a0a0a;--raised:#111;--border:#252525;--accent:#ff5257;--soft:#191919}
 @media(prefers-color-scheme:dark){[data-mode=system]{color-scheme:dark;--bg:#000;--fg:#fff;--muted:#a3a3a3;--surface:#0a0a0a;--raised:#111;--border:#252525;--accent:#ff5257;--soft:#191919}}
 html{scroll-behavior:smooth}
+html,body{max-width:100%;overflow-x:hidden}
 body{font:450 15px/1.55 'Inter Variable',sans-serif;background:var(--bg);color:var(--fg);letter-spacing:-.025em;cursor:url('/cursor.svg') 2 2,auto}
 button,a,select,summary,input,textarea{cursor:url('/cursor.svg') 2 2,auto;transition:.2s}
 button:hover,a:hover{color:var(--accent)}
@@ -100,6 +101,7 @@ form label input,form label select,.workspace label select{margin:6px 0 0}
 @media(max-width:1000px){nav,.split aside,.workspace aside{display:none}.mobile,.phone{display:block}.mobile{background:var(--soft)}header{gap:15px}.scene{padding:44px 4% 0}.desk{padding-bottom:50px}}
 @media(max-width:720px){header{padding:15px 16px;gap:12px}.brand{font-size:17px}.ink{font-size:13px;padding:0 12px}.signin{font-size:13px}.hero{padding:50px 14px 40px}.badge{font-size:13px}h1{font-size:clamp(37px,9.6vw,58px);line-height:1.08;margin:26px auto 18px;max-width:520px}.hero p{font-size:16px;line-height:1.75}.hero .actions{flex-direction:column}.scene{width:calc(100% - 24px);padding:36px 12px 0;border-radius:22px}.landscape{width:170%;height:76%}.scene{background:#126478}.bar small,.status{display:none}.bar div{flex:none}.bar{font-size:11px}.desk{padding:21px 12px}.desk h3{font-size:20px}.meta{font-size:11px}.panels{display:block;margin-top:18px}.panels article{padding:12px;margin-bottom:12px}.bars small{font-size:9px}.panels strong{font-size:14px}.lower section{padding:62px 0}.lower article,article,form{padding:18px}.workspace h2{font-size:36px}.workspace h3{font-size:21px}footer{gap:25px}.theme{flex:none}}
 @media(max-width:370px){header .ink{display:none}}
+@media(max-width:480px){header{width:100%;box-sizing:border-box}.hero h1{max-width:100%;font-size:clamp(34px,11vw,48px);letter-spacing:-.065em}.hero p{max-width:34ch}.scene{width:calc(100% - 20px);box-sizing:border-box}.window{border-radius:12px}.desk{min-width:0}.panels article{min-width:0}.bars{overflow-x:auto}.lower{padding-inline:16px}.actions .btn{width:min(100%,260px)}button,a,.btn{min-height:40px}}
 @media(prefers-reduced-motion:reduce){*,html{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 /* Spectrum accents keep the reading surfaces neutral. */
 :root{
