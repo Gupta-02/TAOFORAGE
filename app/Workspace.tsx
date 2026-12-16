@@ -11,9 +11,6 @@ import WalletConnect,{watchWalletAccount,clearWalletConnection} from './WalletCo
 import FindingRegistry from './FindingRegistry'
 import ReportPanel from './ReportPanel'
 import ExternalPanel from './ExternalPanel'
-import CoPayPanel from './CoPayPanel'
-import {BorderBeam} from './magicui/BorderBeam'
-import {MagicCard} from './magicui/MagicCard'
 import {Comparison,Metric,Finding,download} from './Evidence'
 type Entry={id:number,kind:string,data:any,created:string}
 const versions=['Local simulation v1','Quality cap v2','Trusted scorer v1','Trusted scorer v2']
@@ -87,13 +84,8 @@ export default function Workspace({start}:{start:string}){
  const notice=<div role="status">{error&&<p className="error">{error}</p>}{busy&&'Working…'}</div>
  if(!state)return <div className="auth"><Brand/>{start==='demo'?
   <>{notice}{error&&<><Button onClick={()=>action(enter)}>Retry</Button><Button variant="soft" onClick={()=>{sessionStorage.removeItem('taoWorkspace');location.reload()}}>Open personal workspace</Button></>}</>:
-  <div className="wallet-connect-card"><div className="wallet-connect-inner">
-   <div className="wallet-connect-header"><span className="wallet-connect-mark" aria-hidden="true">τ</span>
-    <h2>Connect wallet</h2><p>Choose a compatible wallet to access your TaoForge workspace.</p></div>
-   <WalletConnect onConnected={useWallet}/>
-   <div className="wallet-connect-footer"><a className="wallet-guest-link" href={workspacePath(2)}>Continue as guest</a>
-    <span>We only request a signature. Never share your seed phrase.</span></div>
-  </div><BorderBeam duration={8} size={100}/></div>}</div>
+  <article><h2>Connect wallet</h2><WalletConnect onConnected={useWallet}/>
+  <a href={workspacePath(2)}>Continue as guest</a></article>}</div>
  const items=state.items,runs=items.filter(x=>x.kind==='run'),adapters=[{subnet:'SN 01',version:versions[0]},...items.filter(x=>x.kind==='adapter').reverse().map(x=>x.data)]
  const current=adapters[index]||adapters[0],trusted=isTrusted(current.version)
  const available=strategies.filter(s=>trusted?!['Quality mismatch','Boundary tie'].includes(s.id):scenarios.includes(s.id))
@@ -108,30 +100,27 @@ export default function Workspace({start}:{start:string}){
  return <div className="workspace"><aside aria-label="Workspace sections"><Brand/>{pages.map((n,i)=>{const Icon=icons[i];return <button key={n} className={page===i?'chosen':''} onClick={()=>switchPage(i)}><Icon size={17}/>{n}</button>})}</aside>
  <main><div className="row"><a href="/">TaoForge</a><WorkspaceSwitcher request={api}/><details className="profile"><summary>{state.account?.startsWith('guest.')?'Guest':/^(wallet|bittensor)\./.test(state.account)?state.account.split('.')[1].slice(0,6)+'…'+state.account.slice(-4):state.account} ▾</summary><div className="dropdown">{account}</div></details></div>
  <select aria-label="Navigation" className="phone" value={page} onChange={e=>switchPage(+e.target.value)}>{pages.map((n,i)=><option key={n} value={i}>{n}</option>)}</select>
- {page===2&&<span className="lab-kicker">EXPERIMENT WORKSPACE <span> / 01</span></span>}
- <h2>{pages[page]}</h2><p>{page===1?"Subnet discovery and validator adapters":page===2?"Configure a controlled test, compare scores, and save reproducible evidence.":"Controlled datasets and local scoring"}</p>{notice}
- {page===0&&<><MagicCard className="workspace-magic-panel"><article><h3>{new Set(adapters.map(a=>a.subnet)).size} subnets · {runs.length} completed assessments</h3><p>{state.live_subnet_count} registered Finney subnets · Local simulation adapter ready</p>{['High','Medium','None'].map(s=><p key={s}>{s} risk · {runs.filter(x=>x.data.result.severity===s).length}</p>)}{lab}</article></MagicCard><MagicCard className="workspace-magic-panel"><article><h3>Recent activity</h3>{history(runs.slice(0,5))}<button onClick={()=>go(8)}>Latest reports →</button></article></MagicCard></>}
+ <h2>{pages[page]}</h2><p>{page===1?"Subnet discovery and validator adapters":"Controlled datasets and local scoring"}</p>{notice}
+ {page===0&&<><article><h3>{new Set(adapters.map(a=>a.subnet)).size} subnets · {runs.length} completed assessments</h3><p>{state.live_subnet_count} registered Finney subnets · Local simulation adapter ready</p>{['High','Medium','None'].map(s=><p key={s}>{s} risk · {runs.filter(x=>x.data.result.severity===s).length}</p>)}{lab}</article><article><h3>Recent activity</h3>{history(runs.slice(0,5))}<button onClick={()=>go(8)}>Latest reports →</button></article></>}
  {page===1&&<><SubnetCatalog request={api} onRegistered={refresh} openLab={()=>go(2)}/><form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));action(async()=>{await api('adapter',body);await refresh();pick(adapters.length);setBase(undefined);go(2)})}}>
  <h3>Validator adapters</h3><label>Subnet name<input name="subnet" required maxLength={64} placeholder="My local subnet"/></label><label>Scoring adapter<select name="version">{versions.map(v=><option key={v}>{v}</option>)}</select></label><Button disabled={busy}>Register adapter</Button></form>
  <input aria-label="Search" placeholder="Search registered subnets" value={search} onChange={e=>filter(e.target.value)}/>{adapters.filter(a=>a.subnet.toLowerCase().includes(search.toLowerCase())).map((a,i)=><article key={i}><h3>{a.subnet}</h3><p>{a.version} · Local · {isTrusted(a.version)?'Controlled validator':a.version===versions[0]?'Observed score':'Minimum of quality and observation'}</p>{isTrusted(a.version)&&<button disabled={busy} onClick={()=>action(async()=>{await api('adapters/repin',a);await refresh()})}>Pin current release</button>}{history(runs.filter(x=>x.data.config.subnet===a.subnet&&x.data.config.version===a.version))}</article>)}</>}
- {page===2&&<><MagicCard className="lab-magic-card"><form className="lab-form" onChange={()=>setBase(undefined)} onSubmit={e=>{e.preventDefault();action(async()=>{if(!base){setBase(await api('baseline',config));return}const saved=await api('run',config);await refresh();select(saved.id);switchPage(6)})}}>
- <div className="lab-form-head"><div><span className="lab-step">01 / CONFIGURE</span><h3>Build an assessment</h3><p>Choose the scoring implementation and inputs to test.</p></div><span className="lab-live-dot">LOCAL</span></div>
+ {page===2&&<><form onChange={()=>setBase(undefined)} onSubmit={e=>{e.preventDefault();action(async()=>{if(!base){setBase(await api('baseline',config));return}const saved=await api('run',config);await refresh();select(saved.id);switchPage(6)})}}>
  <label>Subnet and scoring implementation<select value={index} onChange={e=>pick(+e.target.value)}>{adapters.map((a,i)=><option key={i} value={i}>{a.subnet} · {a.version}</option>)}</select></label><button type="button" onClick={()=>go(1)}>Register another adapter →</button>
  <label>Dataset<select value={dataset} onChange={e=>setDataset(e.target.value)}>{datasets.map(d=><option key={d.id} value={d.id}>{d.name} · {d.id}</option>)}</select></label>
  <label>Scenario<select value={config.scenario} onChange={e=>choose(e.target.value)}>{available.map(s=><option key={s.id}>{s.id}</option>)}</select></label>
  <label>Miner 01 quality (1–100)<input required type="number" min={1} max={100} value={quality} onChange={e=>setQ(e.target.value)}/></label>
- {base&&<p className="lab-baseline">Baseline scores · {base.map(m=>m.score).join(' / ')}</p>}
- <div className="lab-form-actions"><Button disabled={busy}>{base?'Run assessment':'Run baseline'}</Button>
- <button type="button" disabled={busy} onClick={()=>action(async()=>{await api('assessments',config);await refresh();go(3)})}>Save draft</button></div></form></MagicCard>
- <div className="lab-note"><span className="lab-note-mark">i</span><p>{trusted?'Runs the bundled trusted validator against paired controlled inputs.':'Simulation fixtures substitute predetermined observations.'} No on-chain transaction is submitted.</p></div></>}
- {page===3&&<><MagicCard className="workspace-magic-panel"><article><h3>Assessment drafts</h3>
+ {base&&<p>Baseline scores · {base.map(m=>m.score).join(' / ')}</p>}<Button disabled={busy}>{base?'Run assessment':'Run baseline'}</Button>
+ <button type="button" disabled={busy} onClick={()=>action(async()=>{await api('assessments',config);await refresh();go(3)})}>Save draft</button></form>
+ <p>{trusted?'Runs the bundled trusted validator against paired controlled inputs.':'Simulation fixtures substitute predetermined observations.'}</p></>}
+ {page===3&&<><article><h3>Assessment drafts</h3>
  {items.filter(x=>x.kind==='draft').length===0&&<p>No drafts saved.</p>}
  {items.filter(x=>x.kind==='draft').map(x=><p key={x.id}>#{x.id} · {x.data.config.subnet} · {x.data.config.scenario}
  <span> · {jobs[x.id]?.status||'Draft'} {jobs[x.id]?.error}</span>
  {!jobs[x.id]&&<button disabled={busy} onClick={()=>action(async()=>{await api('assessments/'+x.id+'/queue',{});await loadJobs()})}>Queue draft</button>}
  {['Queued','Running'].includes(jobs[x.id]?.status)&&<button disabled={busy} onClick={()=>action(async()=>{await api('assessments/'+x.id+'/cancel',{});await loadJobs()})}>{jobs[x.id]?.status==='Queued'?'Cancel queued assessment':'Cancel running assessment'}</button>}
- {jobs[x.id]?.run_id&&<button disabled={busy} onClick={()=>action(async()=>{await refresh();select(jobs[x.id].run_id!);switchPage(6)})}>View results</button>}</p>)}</article></MagicCard>
- <MagicCard className="workspace-magic-panel"><article><h3>Completed assessments</h3>{history(runs)}{lab}</article></MagicCard></>}
+ {jobs[x.id]?.run_id&&<button disabled={busy} onClick={()=>action(async()=>{await refresh();select(jobs[x.id].run_id!);switchPage(6)})}>View results</button>}</p>)}</article>
+ <article><h3>Completed assessments</h3>{history(runs)}{lab}</article></>}
  {page===4&&<FindingRegistry request={api} runs={runs} open={id=>{select(id);switchPage(6)}}/>}
  {page>=5&&page<=8&&(!run?<article><p>Run an assessment to create evidence.</p>{lab}</article>:<>
  <select aria-label="Assessment" value={run.id} onChange={e=>select(+e.target.value)}>{runs.map(x=><option key={x.id} value={x.id}>#{x.id} · {x.data.config.subnet} · {x.data.config.scenario} · {x.data.result.finding}</option>)}</select>
@@ -147,6 +136,6 @@ export default function Workspace({start}:{start:string}){
  <Comparison result={result} fixed={fix?.result}/>
  {(page===5||page===7)&&<article><h3>{page===5?'Replay history':'Verification history'}</h3>{items.filter(x=>x.kind===(page===5?'replay':'fix')&&x.data.run===run.id).map(x=><p key={x.id}>{new Date(x.created).toLocaleString()} · {page===5?(x.data.match?'Outputs match':'Output mismatch'):(x.data.verified?'Fixed under tested conditions':'Still reproducible')+' · '+x.data.note}</p>)}</article>}
  <div className="actions">{[5,7,8].filter(i=>i!==page).map(i=><Button key={i} variant="soft" onClick={()=>switchPage(i)}>{pages[i]}</Button>)}</div></>)}
- {page===9&&<><TaostatsStatus request={api}/><TaostatsResearch request={api}/><CoPayPanel request={api}/><ExternalPanel request={api}/><article><h3>Local simulation · Connected</h3><p>JSON evidence export is available in Replay Engine. Read-only Bittensor discovery is available in Subnet Explorer.</p><button onClick={()=>go(5)}>Replay Engine →</button></article></>}
+ {page===9&&<><TaostatsStatus request={api}/><TaostatsResearch request={api}/><ExternalPanel request={api}/><article><h3>Local simulation · Connected</h3><p>JSON evidence export is available in Replay Engine. Read-only Bittensor discovery is available in Subnet Explorer.</p><button onClick={()=>go(5)}>Replay Engine →</button></article></>}
  {page===10&&<article><h3>Appearance</h3>{account}<h3>Activity log</h3>{items.map(x=><p key={x.id}>{new Date(x.created).toLocaleString()} · {x.kind} {x.kind==='audit'&&x.data}</p>)}</article>}</main></div>
 }

@@ -8,7 +8,7 @@
 
 <p align="center">Stress-test incentive mechanisms, replay adversarial behavior, and verify mitigations with reproducible evidence.</p>
 
-<p align="center"><a href="https://github.com/Gupta-02/TAOFORAGE/actions">CI</a> · <a href="API_SPECIFICATION.md">API</a> · <a href="TAOFORGE_STARTUP_GUIDE.md">Setup guide</a> · <a href="TAOFORGE_ARCHITECTURE.md">Architecture</a> · <a href="HACKATHON_POSITIONING.md">Hackathon map</a></p>
+<p align="center"><a href="https://github.com/Gupta-02/TAOFORAGE/actions">CI</a> · <a href="md/API_SPECIFICATION.md">API</a> · <a href="md/TAOFORGE_STARTUP_GUIDE.md">Setup guide</a> · <a href="md/TAOFORGE_ARCHITECTURE.md">Architecture</a> · <a href="md/HACKATHON_POSITIONING.md">Hackathon map</a></p>
 
 ## What TaoForge does
 
@@ -47,13 +47,14 @@ npm.cmd run dev
 
 Open <http://127.0.0.1:3000>. The API health endpoint is <http://127.0.0.1:8010/api/health>; interactive OpenAPI documentation is available at `/api/docs`.
 
-The complete startup and Docker instructions are in [TAOFORGE_STARTUP_GUIDE.md](TAOFORGE_STARTUP_GUIDE.md).
+The complete startup and Docker instructions are in [TAOFORGE_STARTUP_GUIDE.md](md/TAOFORGE_STARTUP_GUIDE.md).
 
 ## Verify the project
 
 ```powershell
 npm.cmd run typecheck
-.venv\Scripts\python.exe -m pytest -q
+set PYTHONPATH=backend
+.venv\Scripts\python.exe -m pytest backend -q
 ```
 
 The tests use local databases and synthetic fixtures. They do not submit Bittensor transactions, spend TAO, or make paid CoPay requests.
@@ -63,15 +64,15 @@ The tests use local databases and synthetic fixtures. They do not submit Bittens
 | Area | Location |
 | --- | --- |
 | Next.js interface and workspace pages | [`app/`](app/) |
-| FastAPI application | [`api.py`](api.py) |
-| Assessment engine and worker | [`engine.py`](engine.py), [`assessment_worker.py`](assessment_worker.py) |
+| FastAPI application | [`backend/api.py`](backend/api.py) |
+| Assessment engine and worker | [`backend/engine.py`](backend/engine.py), [`backend/assessment_worker.py`](backend/assessment_worker.py) |
 | Validator isolation and artifacts | [`validator_sandbox.py`](validator_sandbox.py), [`scoring_artifacts.py`](scoring_artifacts.py) |
-| Bittensor and TaoStats adapters | [`bittensor_chain.py`](bittensor_chain.py), [`taostats_client.py`](taostats_client.py) |
-| CoPay read-only integration | [`copay_client.py`](copay_client.py), [`app/CoPayPanel.tsx`](app/CoPayPanel.tsx) |
-| Database migrations | [`migrations/`](migrations/) |
+| Bittensor and TaoStats adapters | [`backend/bittensor_chain.py`](backend/bittensor_chain.py), [`backend/taostats_client.py`](backend/taostats_client.py) |
+| CoPay read-only integration | [`backend/copay_client.py`](backend/copay_client.py), [`app/CoPayPanel.tsx`](app/CoPayPanel.tsx) |
+| Database migrations | [`backend/migrations/`](backend/migrations/) |
 | Containers and deployment | [`compose.yaml`](compose.yaml), [`Dockerfile.web`](Dockerfile.web), [`Dockerfile.api`](Dockerfile.api) |
-| Automated tests and QA scripts | [`test_engine.py`](test_engine.py), [`qa_offline.py`](qa_offline.py) |
-| Product and integration guides | `TAOFORGE_*.md`, `*_INTEGRATION.md`, `*_GUIDE.md` |
+| Automated tests and QA scripts | [`backend/test_engine.py`](backend/test_engine.py), [`backend/qa_offline.py`](backend/qa_offline.py) |
+| Product and integration guides | [`md/`](md/) |
 | Hackathon capability map | [`HACKATHON_POSITIONING.md`](HACKATHON_POSITIONING.md) |
 | Organization indexes | [`frontend/`](frontend/), [`backend/`](backend/), [`contracts/`](contracts/), [`public/`](public/), [`md/`](md/) |
 
@@ -86,11 +87,11 @@ Generated logs, screenshots, build output, local databases, and secrets are excl
 - **Base Sepolia:** report attestation is an operator-controlled testnet flow and is separate from Bittensor scoring.
 - **External validators:** execution is restricted to approved, version-pinned artifacts and isolated workers. Do not enable external code until the security acceptance checks pass.
 
-Read [TAOFORGE_INTEGRATION_GUIDE.md](TAOFORGE_INTEGRATION_GUIDE.md) for configuration boundaries and [EXECUTION_SECURITY.md](EXECUTION_SECURITY.md) for the sandbox model.
+Read [TAOFORGE_INTEGRATION_GUIDE.md](md/TAOFORGE_INTEGRATION_GUIDE.md) for configuration boundaries and [EXECUTION_SECURITY.md](md/EXECUTION_SECURITY.md) for the sandbox model.
 
 ## Current status
 
-TaoForge is an active hackathon build. The implementation is functional for local simulation, public subnet discovery, wallet sessions, reports, and read-only integrations. Live validator source access, paid integrations, and financial transactions remain explicitly bounded or incomplete. Evidence-backed status is maintained in [FEATURE_AUDIT.md](FEATURE_AUDIT.md), [FEATURE_TEST_RESULTS.md](FEATURE_TEST_RESULTS.md), and [MISSING_FEATURES.md](MISSING_FEATURES.md).
+TaoForge is an active hackathon build. The implementation is functional for local simulation, public subnet discovery, wallet sessions, reports, and read-only integrations. Live validator source access, paid integrations, and financial transactions remain explicitly bounded or incomplete. Evidence-backed status is maintained in [FEATURE_AUDIT.md](md/FEATURE_AUDIT.md), [FEATURE_TEST_RESULTS.md](md/FEATURE_TEST_RESULTS.md), and [MISSING_FEATURES.md](md/MISSING_FEATURES.md).
 
 ## Deployment layout
 

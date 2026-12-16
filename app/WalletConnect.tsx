@@ -193,7 +193,7 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
 
  const available=[...wallets,...injected.filter(injectedWallet=>!wallets.some(wallet=>wallet.provider===injectedWallet.provider||wallet.name===injectedWallet.name))]
  return <section aria-label="Wallet options">
-  <p>Available in this browser</p>
+  <p>Choose a wallet and approve the message to open your workspace.</p>
   {Object.keys(nativeWallets).length>0&&<div>
    <h3>Bittensor wallets</h3>
    <div className="actions">{Object.entries(nativeWallets).map(([name,wallet])=><Button key={name}

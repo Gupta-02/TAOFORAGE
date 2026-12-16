@@ -1,7 +1,7 @@
 import {ArrowRight} from 'lucide-react'
 import {Button,Forge} from './ui'
 
-const colors=['#f7424d','#ff9337','#ffd249','#62d676','#35b9ff','#f05b3e','#d52b32']
+const colors=['#f7424d','#ff9337','#ffd249','#62d676','#35b9ff','#4f55d6','#a558ee']
 const milestones=['Baseline saved','Scores compared','Replay matched','Fix verified']
 export function PixelTrail(){
  return <figure className="pixel-trail" aria-label="Four stages of a sample ForgeLab assessment">
