@@ -109,6 +109,14 @@ export default function Workspace({start}:{start:string}){
  const current=adapters[index]||adapters[0],trusted=isTrusted(current.version)
  const available=strategies.filter(s=>trusted?!['Quality mismatch','Boundary tie'].includes(s.id):scenarios.includes(s.id))
  const config={...current,scenario:available.some(s=>s.id===scenario)?scenario:scenarios[0],quality:+quality,dataset}
+ const demoBaseline=(quality:number):Metric[]=>Array.from({length:8},(_,i)=>({score:Math.max(1,Math.min(100,quality-(i%3)*3)),weight:0,rank:i+1})).map((m,_,all)=>({...m,weight:Math.round(m.score/all.reduce((s,x)=>s+x.score,0)*1000)/10}))
+ const demoRun=(baseline:Metric[])=>{
+  const observed=baseline.map((m,i)=>({...m,score:i===0?Math.min(100,m.score+12):m.score,weight:0}))
+  const total=observed.reduce((s,m)=>s+m.score,0)
+  const ranked=[...observed].map((m,i)=>({...m,weight:Math.round(m.score/total*1000)/10,rank:i+1})).sort((a,b)=>b.score-a.score||a.rank-b.rank)
+  const final=observed.map(m=>({...m,rank:ranked.findIndex(x=>x===m)+1,weight:Math.round(m.score/total*1000)/10}))
+  return {baseline,observed:final,finding:final[0].score>baseline[0].score?'Cached response influence':'No material deviation',severity:final[0].score>baseline[0].score?'Medium':'None',description:'Local deterministic demo observation.',component:'Scoring output',expected:String(baseline[0].score),actual:String(final[0].score),delta:final[0].score-baseline[0].score,impact:'Demonstration only; no economic or on-chain impact is inferred.',recommendation:'Connect a production API to persist and verify this assessment.',logs:['demo: deterministic baseline generated','demo: controlled observation applied']}
+ }
  const run=runs.find(x=>x.id===selected)||runs[0],result=run?.data.result
  const latest=(kind:string)=>items.find(x=>x.kind===kind&&x.data.run===run?.id)?.data
  const fix=latest('fix'),replay=latest('replay')
@@ -125,7 +133,7 @@ export default function Workspace({start}:{start:string}){
  {page===1&&<><SubnetCatalog request={api} onRegistered={refresh} openLab={()=>go(2)}/><form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));action(async()=>{await api('adapter',body);await refresh();pick(adapters.length);setBase(undefined);go(2)})}}>
  <h3>Validator adapters</h3><label>Subnet name<input name="subnet" required maxLength={64} placeholder="My local subnet"/></label><label>Scoring adapter<select name="version">{versions.map(v=><option key={v}>{v}</option>)}</select></label><Button disabled={busy}>Register adapter</Button></form>
  <input aria-label="Search" placeholder="Search registered subnets" value={search} onChange={e=>filter(e.target.value)}/>{adapters.filter(a=>a.subnet.toLowerCase().includes(search.toLowerCase())).map((a,i)=><article key={i}><h3>{a.subnet}</h3><p>{a.version} · Local · {isTrusted(a.version)?'Controlled validator':a.version===versions[0]?'Observed score':'Minimum of quality and observation'}</p>{isTrusted(a.version)&&<button disabled={busy} onClick={()=>action(async()=>{await api('adapters/repin',a);await refresh()})}>Pin current release</button>}{history(runs.filter(x=>x.data.config.subnet===a.subnet&&x.data.config.version===a.version))}</article>)}</>}
- {page===2&&<><MagicCard className="lab-magic-card"><form className="lab-form" onChange={()=>setBase(undefined)} onSubmit={e=>{e.preventDefault();action(async()=>{if(!base){setBase(await api('baseline',config));return}const saved=await api('run',config);await refresh();select(saved.id);switchPage(6)})}}>
+ {page===2&&<><MagicCard className="lab-magic-card"><form className="lab-form" onChange={()=>setBase(undefined)} onSubmit={e=>{e.preventDefault();action(async()=>{if(demoMode){if(!base){setBase(demoBaseline(config.quality));return}const id=1;const result=demoRun(base);setState(s=>s&&({...s,items:[...s.items.filter(x=>x.id!==id),{id,kind:'run',data:{config,result},created:new Date().toISOString()}]}));select(id);switchPage(6);return}if(!base){setBase(await api('baseline',config));return}const saved=await api('run',config);await refresh();select(saved.id);switchPage(6)})}}>
  <div className="lab-form-head"><div><span className="lab-step">01 / CONFIGURE</span><h3>Build an assessment</h3><p>Choose the scoring implementation and inputs to test.</p></div><span className="lab-live-dot">LOCAL</span></div>
  <label>Subnet and scoring implementation<select value={index} onChange={e=>pick(+e.target.value)}>{adapters.map((a,i)=><option key={i} value={i}>{a.subnet} · {a.version}</option>)}</select></label><button type="button" onClick={()=>go(1)}>Register another adapter →</button>
  <label>Dataset<select value={dataset} onChange={e=>setDataset(e.target.value)}>{datasets.map(d=><option key={d.id} value={d.id}>{d.name} · {d.id}</option>)}</select></label>
@@ -133,7 +141,7 @@ export default function Workspace({start}:{start:string}){
  <label>Miner 01 quality (1–100)<input required type="number" min={1} max={100} value={quality} onChange={e=>setQ(e.target.value)}/></label>
  {base&&<p className="lab-baseline">Baseline scores · {base.map(m=>m.score).join(' / ')}</p>}
  <div className="lab-form-actions"><Button disabled={busy}>{base?'Run assessment':'Run baseline'}</Button>
- <button type="button" disabled={busy} onClick={()=>action(async()=>{await api('assessments',config);await refresh();go(3)})}>Save draft</button></div></form></MagicCard>
+ <button type="button" disabled={busy} onClick={()=>action(async()=>{if(demoMode){setState(s=>s&&({...s,items:[...s.items,{id:1,kind:'draft',data:{config},created:new Date().toISOString()}]}));switchPage(3);return}await api('assessments',config);await refresh();go(3)})}>Save draft</button></div></form></MagicCard>
  <div className="lab-note"><span className="lab-note-mark">i</span><p>{trusted?'Runs the bundled trusted validator against paired controlled inputs.':'Simulation fixtures substitute predetermined observations.'} No on-chain transaction is submitted.</p></div></>}
  {page===3&&<><MagicCard className="workspace-magic-panel"><article><h3>Assessment drafts</h3>
  {items.filter(x=>x.kind==='draft').length===0&&<p>No drafts saved.</p>}
