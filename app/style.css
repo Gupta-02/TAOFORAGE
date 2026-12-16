@@ -177,7 +177,7 @@ footer strong,footer button{display:block;margin-bottom:10px}
 .valley-sprite i{height:3px;width:125%;background:#d5ffff}
 @keyframes forge-bob{to{transform:translateY(-7px)}}
 @media(max-width:720px){.pixel-trail{grid-template-columns:1fr;gap:0;padding:30px 0;min-height:0}.trail-step{height:58px;justify-content:start;margin-left:calc(6% + var(--step)*12%)}.trail-step div{padding-inline:8px}.trail-step svg{width:27px}}
-.hero h1 span svg{color:#d52b32}
+.hero h1 span svg{color:#ff4fa3}
 .hero .primary{background:#141416;color:#fff}
 .hero .primary:hover{background:#303038}
 .pixel-trail{background:#9ee2fb}
