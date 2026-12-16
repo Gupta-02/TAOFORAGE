@@ -239,7 +239,6 @@ footer strong,footer button{display:block;margin-bottom:10px}
 .wallet-connect-card section .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));justify-content:stretch;margin:12px 0}
 .wallet-connect-card section .btn{width:100%;min-width:0;white-space:normal;height:auto;min-height:46px;text-align:center;padding:9px 12px}
 .wallet-connect-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--border);margin-top:22px;padding-top:20px;flex-wrap:wrap}
-.wallet-guest-link{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:99px;padding:10px 16px;font-weight:600}
 .wallet-connect-footer span{font-size:12px;color:var(--muted);max-width:195px}
 .wallet-transfer{min-width:0;max-width:100%;margin-top:18px;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);overflow:hidden}
 .wallet-transfer h4{margin:0 0 10px;font-size:16px}.wallet-transfer p{overflow-wrap:anywhere;word-break:break-word}

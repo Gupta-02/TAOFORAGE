@@ -82,7 +82,7 @@ export default function Workspace({start}:{start:string}){
   sessionStorage.taotoken=token
   router.replace(workspacePath(0))
  }
- useEffect(()=>{if(start==='demo')action(enter)},[])
+ useEffect(()=>{if(start==='demo')location.href='/?workspace=wallet'},[])
  useEffect(()=>{
   if(!state?.account||!/^(wallet|bittensor)\./.test(state.account))return
   let ending=false
@@ -102,8 +102,7 @@ export default function Workspace({start}:{start:string}){
    <div className="wallet-connect-header"><span className="wallet-connect-mark" aria-hidden="true">τ</span>
     <h2>Connect wallet</h2><p>Choose a compatible wallet to access your TaoForge workspace.</p></div>
    <WalletConnect onConnected={useWallet}/>
-   <div className="wallet-connect-footer"><a className="wallet-guest-link" href={workspacePath(2)}>Continue as guest</a>
-    <span>We only request a signature. Never share your seed phrase.</span></div>
+   <div className="wallet-connect-footer"><span>Signature-only access. Never share your seed phrase.</span></div>
   </div><BorderBeam duration={8} size={100}/></div>}</div>
  const items=state.items,runs=items.filter(x=>x.kind==='run'),adapters=[{subnet:'SN 01',version:versions[0]},...items.filter(x=>x.kind==='adapter').reverse().map(x=>x.data)]
  const current=adapters[index]||adapters[0],trusted=isTrusted(current.version)
@@ -123,9 +122,9 @@ export default function Workspace({start}:{start:string}){
  function switchPage(i:number){go(i);fail('');window.scrollTo({top:0,behavior:'instant'})}
  const history=(list:Entry[])=>list.length?list.map(x=><button className="record" key={x.id} onClick={()=>{select(x.id);switchPage(6)}}>#{x.id} · {x.data.config.subnet} · {x.data.config.scenario} · {x.data.result.severity} · Completed ↗</button>):<p>No assessments yet.</p>
  const lab=<Button onClick={()=>switchPage(2)}>Open ForgeLab</Button>
- const account=<>{state.account?.startsWith('guest.')&&<a href="/?workspace=wallet">Connect wallet</a>}<button onClick={()=>action(async()=>{try{await api('logout',{})}finally{clearWalletConnection();sessionStorage.removeItem('taotoken');sessionStorage.removeItem('taoWorkspace');location.href='/'}})}>{/^(wallet|bittensor)\./.test(state.account)?'Disconnect wallet':'Exit workspace'}</button></>
+ const account=<><button onClick={()=>action(async()=>{try{await api('logout',{})}finally{clearWalletConnection();sessionStorage.removeItem('taotoken');sessionStorage.removeItem('taoWorkspace');location.href='/'}})}>{/^(wallet|bittensor)\./.test(state.account)?'Disconnect wallet':'Exit workspace'}</button></>
  return <div className="workspace"><aside aria-label="Workspace sections"><Brand/>{pages.map((n,i)=>{const Icon=icons[i];return <button key={n} className={page===i?'chosen':''} onClick={()=>switchPage(i)}><Icon size={17}/>{n}</button>})}</aside>
- <main><div className="row"><a href="/">TaoForge</a><WorkspaceSwitcher request={api}/><Theme/><details className="profile"><summary>{state.account?.startsWith('guest.')?'Guest':/^(wallet|bittensor)\./.test(state.account)?state.account.split('.')[1].slice(0,6)+'…'+state.account.slice(-4):state.account} ▾</summary><div className="dropdown">{account}</div></details></div>
+ <main><div className="row"><a href="/">TaoForge</a><WorkspaceSwitcher request={api}/><Theme/><details className="profile"><summary>{/^(wallet|bittensor)\./.test(state.account)?state.account.split('.')[1].slice(0,6)+'…'+state.account.slice(-4):state.account} ▾</summary><div className="dropdown">{account}</div></details></div>
  <select aria-label="Navigation" className="phone" value={page} onChange={e=>switchPage(+e.target.value)}>{pages.map((n,i)=><option key={n} value={i}>{n}</option>)}</select>
  {page===2&&<span className="lab-kicker">EXPERIMENT WORKSPACE <span> / 01</span></span>}
  <h2>{pages[page]}</h2><p>{page===1?"Subnet discovery and validator adapters":page===2?"Configure a controlled test, compare scores, and save reproducible evidence.":"Controlled datasets and local scoring"}</p>{notice}

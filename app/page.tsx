@@ -15,14 +15,14 @@ export default function Home(){
  const [view,set]=useState(''),[menu,toggle]=useState(false)
  useEffect(()=>{const sync=()=>set(new URLSearchParams(location.search).get('workspace')||'');sync();window.onpopstate=sync;return ()=>{window.onpopstate=null}},[])
  const router=useRouter()
- function open(name='demo'){if(name==='demo'){router.push('/workspace/forgelab');return}history.pushState({},'','/?workspace='+name);set(name);window.scrollTo({top:0,behavior:'instant'})}
+ function open(name='wallet'){history.pushState({},'','/?workspace='+name);set(name);window.scrollTo({top:0,behavior:'instant'})}
  if(view)return <Workspace start={view}/>
  const nav=links.map(([n,url])=><a key={n} href={url} title={n==='GitHub'?'Bittensor SDK on GitHub':n} onClick={()=>toggle(false)}>{n}</a>)
  return <><header><Brand/><nav>{nav}</nav><Theme/><Button variant="ink" onClick={()=>open('wallet')}>Connect wallet</Button><button aria-label="Menu" aria-expanded={menu} className="mobile" onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button>{menu&&<div className="dropdown">{nav}<button className="compact-join" onClick={()=>open('wallet')}>Connect wallet</button></div>}</header>
  <main><div className="hero"><a className="badge" href="#research"><b>τ</b> Economic Security for Bittensor <ArrowRight size={14}/></a>
  <h1>Your Incentive Mechanism<br/>Has <span><TrackingForge/></span> Attackers.</h1>
  <p>TaoForge helps Bittensor subnet developers stress-test incentive mechanisms against adversarial miner strategies, uncover scoring weaknesses and verify mitigations.</p>
- <div className="actions"><Button onClick={()=>open()}>Start Testing <ArrowRight size={18}/></Button><a className="btn soft" href="#product">Explore Platform</a></div><small className="free-note">Free to use · No account needed to try ForgeLab</small></div>
+ <div className="actions"><Button onClick={()=>open()}>Start Testing <ArrowRight size={18}/></Button><a className="btn soft" href="#product">Explore Platform</a></div><small className="free-note">Connect a wallet to run reproducible ForgeLab tests</small></div>
  <Preview open={section=>section===undefined?open():router.push(workspacePath(section))}/>
  <Story open={()=>open()}/>
  <div className="lower"> <section id="faq"><h2>Questions</h2>{faq.map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</section>
