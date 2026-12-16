@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <defs>
     <linearGradient id="badge" x2="0" y2="1">
-      <stop stop-color="#e91c36"/>
-      <stop offset=".48" stop-color="#ff4437"/>
-      <stop offset=".73" stop-color="#ff871d"/>
-      <stop offset="1" stop-color="#ffad24"/>
+      <stop stop-color="#ff2f7d"/>
+      <stop offset=".48" stop-color="#ff4fa3"/>
+      <stop offset=".73" stop-color="#ff78c8"/>
+      <stop offset="1" stop-color="#ffb0e2"/>
     </linearGradient>
   </defs>
   <rect x="1" y="1" width="30" height="30" rx="7" fill="url(#badge)"/>
   <path fill="#fff" shape-rendering="crispEdges"
     d="M7 7h3v2h2v3h2v1h4v-1h2V9h2V7h3v11h2v4h-3v3h-3v2H11v-2H8v-3H5v-4h2z"/>
-  <path fill="#75241c" shape-rendering="crispEdges" d="M11 17h3v5h-3zm7 0h3v5h-3z"/>
+  <path fill="#9b1454" shape-rendering="crispEdges" d="M11 17h3v5h-3zm7 0h3v5h-3z"/>
 </svg>
