@@ -22,6 +22,10 @@ nav{gap:27px;margin-right:13px}
 .btn:hover{color:inherit;transform:translateY(-2px);filter:brightness(.93)}
 .primary:hover{color:white;background:#303038}.ink:hover{color:var(--bg);background:var(--accent)}
 .hero{text-align:center;padding:63px 16px 52px;animation:rise .55s ease both}
+[data-mode=dark] .hero{background:radial-gradient(ellipse 68% 75% at 50% 100%,#075873 0%,#03131d 38%,#000 78%);}
+@media(prefers-color-scheme:dark){[data-mode=system] .hero{background:radial-gradient(ellipse 68% 75% at 50% 100%,#075873 0%,#03131d 38%,#000 78%);}}
+[data-mode=dark] .hero .primary{background:#0797e4;box-shadow:0 0 20px #0797e466}
+@media(prefers-color-scheme:dark){[data-mode=system] .hero .primary{background:#0797e4;box-shadow:0 0 20px #0797e466}}
 .badge{border-radius:30px;gap:10px;padding:5px 15px;font-size:14px;margin:auto;width:fit-content}
 .badge b{font:bold 19px Georgia;color:var(--accent)}
 h1,h2{letter-spacing:-.072em;font-weight:495;line-height:1.04}
