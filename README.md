@@ -91,6 +91,12 @@ Read [TAOFORGE_INTEGRATION_GUIDE.md](TAOFORGE_INTEGRATION_GUIDE.md) for configur
 
 TaoForge is an active hackathon build. The implementation is functional for local simulation, public subnet discovery, wallet sessions, reports, and read-only integrations. Live validator source access, paid integrations, and financial transactions remain explicitly bounded or incomplete. Evidence-backed status is maintained in [FEATURE_AUDIT.md](FEATURE_AUDIT.md), [FEATURE_TEST_RESULTS.md](FEATURE_TEST_RESULTS.md), and [MISSING_FEATURES.md](MISSING_FEATURES.md).
 
+## Deployment layout
+
+The intended hosted layout keeps the Next.js frontend on Vercel and runs the FastAPI API, worker, and PostgreSQL database on Render. Deploy the backend with [`render.yaml`](render.yaml), then set the Vercel environment variable `TAOFORGE_API_ORIGIN` to the public Render API URL and redeploy the frontend. Set `TAOFORGE_WALLET_ORIGIN` on Render to the exact Vercel URL used by the wallet login challenge.
+
+Render’s private service hostname is used only for the worker and database path. Wallet, TaoStats, and any payment credentials must be configured as server-side environment variables; never commit them.
+
 ## License
 
 No open-source license has been selected yet. Treat the repository as source-available for evaluation until a license is added.
