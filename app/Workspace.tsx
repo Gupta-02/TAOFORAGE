@@ -53,6 +53,10 @@ export default function Workspace({start}:{start:string}){
  },[state?.name,page])
  const [strategies,setStrategies]=useState<{id:string}[]>(scenarios.map(id=>({id})))
  useEffect(()=>{
+  if(!sessionStorage.taotoken)return
+  void refresh().catch(error=>fail(error instanceof Error?error.message:'Unable to load wallet workspace.'))
+ },[])
+ useEffect(()=>{
   if(!state||page!==2)return
   Promise.all([api('datasets'),api('strategies')]).then(([d,s])=>{setDatasets(d);setStrategies(s)}).catch(()=>{})
  },[state?.name,page])
