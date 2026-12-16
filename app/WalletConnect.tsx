@@ -27,9 +27,9 @@ type NativeWallet = {
 type NativeSession=Awaited<ReturnType<NativeWallet['enable']>>
 type Announcement = {info:{uuid:string,name:string},provider:WalletProvider}
 
-// TaoStats provides analytics, not a signing extension. TaoForge keeps the
-// Bittensor-native Talisman connector as its wallet entry point.
-const isTalisman=(name:string)=>/talisman/i.test(name)
+// Keep the hackathon flow focused on the TaoStats wallet provider exposed in
+// this browser. Other injected wallets are intentionally not shown here.
+const isTaoStats=(name:string)=>/taostats/i.test(name)
 
 let selectedProvider:WalletProvider|undefined
 let nativeUnsubscribe:(()=>void)|undefined
@@ -125,7 +125,7 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
   window.dispatchEvent(new Event('eip6963:requestProvider'))
   const exposed=window as Window & {ethereum?:InjectedProvider,phantom?:{ethereum?:InjectedProvider}}
   const legacy=[...(exposed.ethereum?.providers??[exposed.ethereum]),exposed.phantom?.ethereum]
-  const readNative=()=>setNativeWallets(Object.fromEntries(Object.entries((window as Window & {injectedWeb3?:Record<string,NativeWallet>}).injectedWeb3??{}).filter(([name])=>isTalisman(name))))
+  const readNative=()=>setNativeWallets(Object.fromEntries(Object.entries((window as Window & {injectedWeb3?:Record<string,NativeWallet>}).injectedWeb3??{}).filter(([name])=>isTaoStats(name))))
   readNative()
   window.addEventListener('load',readNative)
   setInjected(Array.from(new Set(legacy)).flatMap((provider,index)=>{
@@ -220,7 +220,7 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
     {transferStatus&&<p role="status">{transferStatus}</p>}{transferResult&&<><p role="status">Finalized: {transferResult.hash}</p><TransactionTicket from={account.address} to={destination} amount={amount} hash={transferResult.hash} block={transferResult.block} network="Bittensor Testnet" events={transferResult.events}/></>}
    </form>)}
   </div>}
-  {Object.keys(nativeWallets).length===0&&<p role="status">Talisman is not detected. Install or enable the Talisman extension for Bittensor testnet access.</p>}
+  {Object.keys(nativeWallets).length===0&&<p role="status">TaoStats wallet is not detected. Install or enable the TaoStats wallet extension for Bittensor testnet access.</p>}
   {busy&&<p role="status">Waiting for wallet approval…</p>}
   {error&&<p role="alert">{error}</p>}
  </section>
