@@ -1,5 +1,15 @@
 # TaoForge execution progress
 
+## Transaction ticket slice · 16 December 2026
+
+Added `TransactionTicket.tsx` and connected it to the real Substrate transfer
+receipt. A ticket is rendered only after finalized dispatch success and includes
+the actual extrinsic hash, finalized block, sender, recipient, network and
+events. Print and SVG image export are available, with a responsive mobile
+layout and print stylesheet. Typecheck and production build passed; deployed
+as commit `ce865c7`. PDF export, persistent Ticket Vault records, and live
+authorized acceptance remain incomplete.
+
 ## Current resumption checkpoint · 16 December 2026
 
 Final update: the contrast-corrected web image built and deployed, `node qa_accessibility.cjs` passed all 12 route/viewport checks, `node qa_controls.cjs` passed again, and the finished landing page was visually inspected in the in-app browser. Final network-enabled `python qa_post_audit.py` passed controlled scoring/PDF, public testnet, simulated wallets and queue/worker restart. Continue with the unimplemented CoPay payment architecture, research history, general external validator adapters and historical executable restoration.
