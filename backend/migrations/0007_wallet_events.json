@@ -1,0 +1,12 @@
+{
+  "sqlite": [
+    "CREATE TABLE wallet_events (id INTEGER PRIMARY KEY, event_id VARCHAR(64) NOT NULL UNIQUE, owner VARCHAR NOT NULL, address VARCHAR(64) NOT NULL, network VARCHAR(24) NOT NULL, category VARCHAR(48) NOT NULL, classification VARCHAR(64) NOT NULL, payload JSON NOT NULL, status VARCHAR(24) NOT NULL, created VARCHAR NOT NULL, processed VARCHAR, error VARCHAR)",
+    "CREATE INDEX ix_wallet_events_owner ON wallet_events(owner)",
+    "CREATE INDEX ix_wallet_events_status ON wallet_events(status)"
+  ],
+  "postgresql": [
+    "CREATE TABLE wallet_events (id SERIAL PRIMARY KEY, event_id VARCHAR(64) NOT NULL UNIQUE, owner VARCHAR NOT NULL, address VARCHAR(64) NOT NULL, network VARCHAR(24) NOT NULL, category VARCHAR(48) NOT NULL, classification VARCHAR(64) NOT NULL, payload JSON NOT NULL, status VARCHAR(24) NOT NULL, created VARCHAR NOT NULL, processed VARCHAR, error VARCHAR)",
+    "CREATE INDEX ix_wallet_events_owner ON wallet_events(owner)",
+    "CREATE INDEX ix_wallet_events_status ON wallet_events(status)"
+  ]
+}

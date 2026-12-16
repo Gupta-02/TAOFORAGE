@@ -1,0 +1,10 @@
+{
+  "sqlite": [
+    "CREATE TABLE wallet_alert_rules (id INTEGER PRIMARY KEY, owner VARCHAR NOT NULL, address VARCHAR(64) NOT NULL, category VARCHAR(48) NOT NULL, threshold VARCHAR(80) NOT NULL, enabled INTEGER NOT NULL, created VARCHAR NOT NULL, CONSTRAINT uq_wallet_alert_rule UNIQUE(owner,address,category))",
+    "CREATE INDEX ix_wallet_alert_rules_owner ON wallet_alert_rules(owner)"
+  ],
+  "postgresql": [
+    "CREATE TABLE wallet_alert_rules (id SERIAL PRIMARY KEY, owner VARCHAR NOT NULL, address VARCHAR(64) NOT NULL, category VARCHAR(48) NOT NULL, threshold VARCHAR(80) NOT NULL, enabled INTEGER NOT NULL, created VARCHAR NOT NULL, CONSTRAINT uq_wallet_alert_rule UNIQUE(owner,address,category))",
+    "CREATE INDEX ix_wallet_alert_rules_owner ON wallet_alert_rules(owner)"
+  ]
+}

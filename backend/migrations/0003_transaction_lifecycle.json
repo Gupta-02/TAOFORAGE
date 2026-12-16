@@ -1,0 +1,26 @@
+{
+  "sqlite": [
+    "CREATE TABLE transaction_intents (id VARCHAR(64) PRIMARY KEY, owner VARCHAR NOT NULL, network VARCHAR(24) NOT NULL, from_address VARCHAR(64) NOT NULL, to_address VARCHAR(64) NOT NULL, amount_rao VARCHAR(40) NOT NULL, status VARCHAR(24) NOT NULL, idempotency_key VARCHAR(96) NOT NULL, created VARCHAR NOT NULL, updated VARCHAR NOT NULL, CONSTRAINT uq_transaction_intent_idempotency UNIQUE(owner,idempotency_key))",
+    "CREATE INDEX ix_transaction_intents_owner ON transaction_intents(owner)",
+    "CREATE INDEX ix_transaction_intents_status ON transaction_intents(status)",
+    "CREATE TABLE transaction_submissions (id INTEGER PRIMARY KEY, intent_id VARCHAR(64) NOT NULL REFERENCES transaction_intents(id), extrinsic_hash VARCHAR(66) NOT NULL, submitted_at VARCHAR NOT NULL, status VARCHAR(24) NOT NULL, CONSTRAINT uq_transaction_submission UNIQUE(intent_id,extrinsic_hash))",
+    "CREATE INDEX ix_transaction_submissions_intent ON transaction_submissions(intent_id)",
+    "CREATE TABLE transaction_events (id INTEGER PRIMARY KEY, intent_id VARCHAR(64) NOT NULL REFERENCES transaction_intents(id), event_index INTEGER NOT NULL, module VARCHAR(80) NOT NULL, name VARCHAR(80) NOT NULL, data JSON NOT NULL, created VARCHAR NOT NULL, CONSTRAINT uq_transaction_event UNIQUE(intent_id,event_index))",
+    "CREATE INDEX ix_transaction_events_intent ON transaction_events(intent_id)",
+    "CREATE TABLE transaction_receipts (intent_id VARCHAR(64) PRIMARY KEY REFERENCES transaction_intents(id), extrinsic_hash VARCHAR(66) NOT NULL, block_hash VARCHAR(66), block_number INTEGER, finalized INTEGER NOT NULL, dispatch_success INTEGER, events JSON NOT NULL, verified_at VARCHAR NOT NULL)",
+    "CREATE TABLE transaction_audit_log (id INTEGER PRIMARY KEY, intent_id VARCHAR(64) NOT NULL REFERENCES transaction_intents(id), owner VARCHAR NOT NULL, action VARCHAR(64) NOT NULL, detail JSON NOT NULL, created VARCHAR NOT NULL)",
+    "CREATE INDEX ix_transaction_audit_intent ON transaction_audit_log(intent_id)"
+  ],
+  "postgresql": [
+    "CREATE TABLE transaction_intents (id VARCHAR(64) PRIMARY KEY, owner VARCHAR NOT NULL, network VARCHAR(24) NOT NULL, from_address VARCHAR(64) NOT NULL, to_address VARCHAR(64) NOT NULL, amount_rao VARCHAR(40) NOT NULL, status VARCHAR(24) NOT NULL, idempotency_key VARCHAR(96) NOT NULL, created VARCHAR NOT NULL, updated VARCHAR NOT NULL, CONSTRAINT uq_transaction_intent_idempotency UNIQUE(owner,idempotency_key))",
+    "CREATE INDEX ix_transaction_intents_owner ON transaction_intents(owner)",
+    "CREATE INDEX ix_transaction_intents_status ON transaction_intents(status)",
+    "CREATE TABLE transaction_submissions (id SERIAL PRIMARY KEY, intent_id VARCHAR(64) NOT NULL REFERENCES transaction_intents(id), extrinsic_hash VARCHAR(66) NOT NULL, submitted_at VARCHAR NOT NULL, status VARCHAR(24) NOT NULL, CONSTRAINT uq_transaction_submission UNIQUE(intent_id,extrinsic_hash))",
+    "CREATE INDEX ix_transaction_submissions_intent ON transaction_submissions(intent_id)",
+    "CREATE TABLE transaction_events (id SERIAL PRIMARY KEY, intent_id VARCHAR(64) NOT NULL REFERENCES transaction_intents(id), event_index INTEGER NOT NULL, module VARCHAR(80) NOT NULL, name VARCHAR(80) NOT NULL, data JSON NOT NULL, created VARCHAR NOT NULL, CONSTRAINT uq_transaction_event UNIQUE(intent_id,event_index))",
+    "CREATE INDEX ix_transaction_events_intent ON transaction_events(intent_id)",
+    "CREATE TABLE transaction_receipts (intent_id VARCHAR(64) PRIMARY KEY REFERENCES transaction_intents(id), extrinsic_hash VARCHAR(66) NOT NULL, block_hash VARCHAR(66), block_number INTEGER, finalized INTEGER NOT NULL, dispatch_success INTEGER, events JSON NOT NULL, verified_at VARCHAR NOT NULL)",
+    "CREATE TABLE transaction_audit_log (id SERIAL PRIMARY KEY, intent_id VARCHAR(64) NOT NULL REFERENCES transaction_intents(id), owner VARCHAR NOT NULL, action VARCHAR(64) NOT NULL, detail JSON NOT NULL, created VARCHAR NOT NULL)",
+    "CREATE INDEX ix_transaction_audit_intent ON transaction_audit_log(intent_id)"
+  ]
+}

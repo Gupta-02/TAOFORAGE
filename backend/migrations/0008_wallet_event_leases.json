@@ -1,0 +1,14 @@
+{
+  "sqlite": [
+    "ALTER TABLE wallet_events ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE wallet_events ADD COLUMN lease_until INTEGER",
+    "ALTER TABLE wallet_events ADD COLUMN worker_id VARCHAR(80)",
+    "ALTER TABLE wallet_events ADD COLUMN next_retry VARCHAR"
+  ],
+  "postgresql": [
+    "ALTER TABLE wallet_events ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE wallet_events ADD COLUMN lease_until INTEGER",
+    "ALTER TABLE wallet_events ADD COLUMN worker_id VARCHAR(80)",
+    "ALTER TABLE wallet_events ADD COLUMN next_retry VARCHAR"
+  ]
+}

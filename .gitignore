@@ -10,6 +10,14 @@ ref*.png
 qa*.png
 *.tsbuildinfo
 
+# Local QA output
+*.log
+*.png
+*.db
+*.db-*
+qa*.png
+ref*.png
+
 .venv/
 artifacts/
 
@@ -18,3 +26,4 @@ artifacts/
 !/.env.example
 build/
 *.egg-info/
+.vercel

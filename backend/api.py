@@ -1,4 +1,4 @@
-import hashlib, secrets, os, time
+import hashlib, secrets, os, time, json
 from dataclasses import dataclass
 from typing import Literal
 from datetime import datetime, timezone
@@ -18,13 +18,22 @@ from testnet_registration import commands as registration_commands
 from decimal import Decimal
 from sqlalchemy.exc import IntegrityError
 from fastapi import FastAPI, HTTPException, Depends, Header, APIRouter, Request, Query
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine, Table, Column, MetaData, String, Integer, JSON, ForeignKey, ForeignKeyConstraint, UniqueConstraint, event, select, insert, delete, update
 from engine import Adapter, Config, evaluate, metrics, DATASETS, fixtures, BaseModel, Field
 
-app=FastAPI(title="TaoForge local API", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+app=FastAPI(title="TaoForge API", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+_cors_origins=[origin.strip().rstrip('/') for origin in os.getenv('TAOFORGE_CORS_ORIGINS','http://127.0.0.1:3000,http://localhost:3000,https://tao-forge-alpha.vercel.app').split(',') if origin.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=_cors_origins, allow_credentials=True, allow_methods=['GET','POST','PUT','PATCH','DELETE','OPTIONS'], allow_headers=['*'])
 from observability import install as install_observability, snapshot as metrics_snapshot
 install_observability(app)
-db=create_engine(os.getenv('DATABASE_URL','sqlite:///'+str(Path.home()/'taoforge-local.db')))
+_database_url=os.getenv('DATABASE_URL','sqlite:///'+str(Path.home()/'taoforge-local.db'))
+if os.getenv('TAOFORGE_ENV','development').lower() in {'production','prod'} and _database_url.startswith('sqlite'):
+    raise RuntimeError('DATABASE_URL must point to PostgreSQL in production; refusing SQLite fallback.')
+_engine_options={'pool_pre_ping':True}
+if not _database_url.startswith('sqlite'):
+    _engine_options.update(pool_recycle=1800, pool_size=int(os.getenv('TAOFORGE_DB_POOL_SIZE','5')), max_overflow=int(os.getenv('TAOFORGE_DB_MAX_OVERFLOW','5')))
+db=create_engine(_database_url,**_engine_options)
 if db.dialect.name=='sqlite':
     @event.listens_for(db,'connect')
     def enable_foreign_keys(connection, _):
@@ -103,6 +112,41 @@ chain_snapshots=Table('chain_snapshots',meta,
     Column('block_number',Integer,nullable=False),
     Column('data',JSON,nullable=False),
     UniqueConstraint('owner','network','netuid','block_number',name='uq_workspace_chain_snapshot'))
+transaction_intents=Table('transaction_intents',meta,
+    Column('id',String(64),primary_key=True), Column('owner',String,nullable=False,index=True),
+    Column('network',String(24),nullable=False), Column('from_address',String(64),nullable=False),
+    Column('to_address',String(64),nullable=False), Column('amount_rao',String(40),nullable=False),
+    Column('status',String(24),nullable=False,index=True), Column('idempotency_key',String(96),nullable=False),
+    Column('created',String,nullable=False), Column('updated',String,nullable=False),
+    UniqueConstraint('owner','idempotency_key',name='uq_transaction_intent_idempotency'))
+transaction_submissions=Table('transaction_submissions',meta,
+    Column('id',Integer,primary_key=True), Column('intent_id',String(64),ForeignKey('transaction_intents.id'),nullable=False,index=True),
+    Column('extrinsic_hash',String(66),nullable=False), Column('submitted_at',String,nullable=False),
+    Column('status',String(24),nullable=False), UniqueConstraint('intent_id','extrinsic_hash',name='uq_transaction_submission'))
+transaction_events=Table('transaction_events',meta,
+    Column('id',Integer,primary_key=True), Column('intent_id',String(64),ForeignKey('transaction_intents.id'),nullable=False,index=True),
+    Column('event_index',Integer,nullable=False), Column('module',String(80),nullable=False), Column('name',String(80),nullable=False),
+    Column('data',JSON,nullable=False), Column('created',String,nullable=False), UniqueConstraint('intent_id','event_index',name='uq_transaction_event'))
+transaction_receipts=Table('transaction_receipts',meta,
+    Column('intent_id',String(64),ForeignKey('transaction_intents.id'),primary_key=True), Column('extrinsic_hash',String(66),nullable=False),
+    Column('block_hash',String(66)), Column('block_number',Integer), Column('finalized',Integer,nullable=False),
+    Column('dispatch_success',Integer), Column('events',JSON,nullable=False), Column('verified_at',String,nullable=False))
+transaction_audit=Table('transaction_audit_log',meta,
+    Column('id',Integer,primary_key=True), Column('intent_id',String(64),ForeignKey('transaction_intents.id'),nullable=False,index=True),
+    Column('owner',String,nullable=False), Column('action',String(64),nullable=False), Column('detail',JSON,nullable=False), Column('created',String,nullable=False))
+wallet_snapshots=Table('wallet_portfolio_snapshots',meta,
+    Column('id',Integer,primary_key=True),Column('owner',String,nullable=False,index=True),Column('address',String(64),nullable=False),Column('network',String(24),nullable=False),Column('observed_at',String,nullable=False),Column('block_number',Integer),Column('source',String,nullable=False),Column('data',JSON,nullable=False),Column('integrity',String(64),nullable=False),UniqueConstraint('owner','address','network','block_number','source',name='uq_wallet_snapshot'))
+wallet_alerts=Table('wallet_alerts',meta,
+    Column('id',Integer,primary_key=True),Column('owner',String,nullable=False,index=True),Column('address',String(64),nullable=False),Column('category',String(48),nullable=False),Column('title',String(160),nullable=False),Column('message',String(500),nullable=False),Column('source',String,nullable=False),Column('reference',String(200)),Column('read',Integer,nullable=False),Column('created',String,nullable=False),Column('dedupe_key',String(160),nullable=False),UniqueConstraint('owner','dedupe_key',name='uq_wallet_alert'))
+wallet_alert_rules=Table('wallet_alert_rules',meta,
+    Column('id',Integer,primary_key=True),Column('owner',String,nullable=False,index=True),Column('address',String(64),nullable=False),Column('category',String(48),nullable=False),Column('threshold',String(80),nullable=False),Column('enabled',Integer,nullable=False),Column('created',String,nullable=False),UniqueConstraint('owner','address','category',name='uq_wallet_alert_rule'))
+wallet_events=Table('wallet_events',meta,
+    Column('id',Integer,primary_key=True),Column('event_id',String(64),nullable=False,unique=True),Column('owner',String,nullable=False,index=True),Column('address',String(64),nullable=False),Column('network',String(24),nullable=False),Column('category',String(48),nullable=False),Column('classification',String(64),nullable=False),Column('payload',JSON,nullable=False),Column('status',String(24),nullable=False),Column('created',String,nullable=False),Column('processed',String),Column('error',String),Column('attempts',Integer,nullable=False),Column('lease_until',Integer),Column('worker_id',String(80)),Column('next_retry',String))
+tickets=Table('transaction_tickets',meta,
+    Column('id',Integer,primary_key=True), Column('serial',String(32),nullable=False,unique=True),
+    Column('intent_id',String(64),ForeignKey('transaction_intents.id'),nullable=False,unique=True),
+    Column('owner',String,nullable=False,index=True), Column('data',JSON,nullable=False), Column('template_version',String(16),nullable=False),
+    Column('created',String,nullable=False))
 from offline_jobs import define_tables, install_routes
 offline_jobs,adapter_pins,report_requests=define_tables(meta)
 from database_migrations import migrate
@@ -738,7 +782,20 @@ def verify_mitigation(key:int,user=Depends(identity)):
 def health():
     with db.connect() as conn:
         conn.execute(select(1))
-    return {"status": "ok", "mode": "controlled scoring", "dependencies": {"bittensor": dependency_status()}}
+    return {"status": "ok", "mode": os.getenv('TAOFORGE_ENV','development'), "database": db.dialect.name,
+            "dependencies": {"bittensor": dependency_status()}}
+
+@router.get('/ready')
+def readiness():
+    """Deployment readiness probe: database must be reachable; worker is reported separately."""
+    try:
+        with db.connect() as conn: conn.execute(select(1))
+    except Exception as error:
+        raise HTTPException(503,'Database is not ready.') from error
+    heartbeat=Path(os.getenv('TAOFORGE_WORKER_HEARTBEAT') or Path(os.getenv('TEMP', '/tmp'))/'taoforge-worker-heartbeat')
+    age=(time.time()-heartbeat.stat().st_mtime) if heartbeat.exists() else None
+    worker={'status':'ok' if age is not None and age<120 else 'unknown','age_seconds':round(age,1) if age is not None else None}
+    return {'status':'ok','database':'ok','worker':worker}
 
 @router.get('/metrics',include_in_schema=False)
 def operational_metrics(authorization:str|None=Header(default=None)):
@@ -812,6 +869,130 @@ def report_snapshot(conn,owner,key):
 
 class TransactionHash(BaseModel):
     transaction_hash:str=Field(pattern=r'^0x[0-9a-fA-F]{64}$')
+
+class TransactionIntentInput(BaseModel):
+    network:Literal['test']='test'
+    from_address:str=Field(min_length=46,max_length=50)
+    to_address:str=Field(min_length=46,max_length=50)
+    amount_rao:int=Field(strict=True,gt=0)
+    idempotency_key:str=Field(min_length=12,max_length=96,pattern=r'^[A-Za-z0-9_-]+$')
+
+class TransactionSubmissionInput(BaseModel):
+    extrinsic_hash:str=Field(pattern=r'^0x[0-9a-fA-F]{64}$')
+
+class TransactionReceiptInput(BaseModel):
+    extrinsic_hash:str=Field(pattern=r'^0x[0-9a-fA-F]{64}$')
+    block_hash:str|None=Field(default=None,pattern=r'^0x[0-9a-fA-F]{64}$')
+    block_number:int|None=Field(default=None,ge=0)
+    finalized:bool=True
+    dispatch_success:bool|None=None
+    events:list[dict]=[]
+
+def _intent(conn, owner, intent_id):
+    row=conn.execute(select(transaction_intents).where(transaction_intents.c.id==intent_id, transaction_intents.c.owner==owner)).mappings().first()
+    if not row: raise HTTPException(404,'Transaction intent unavailable')
+    return dict(row)
+
+@router.post('/transactions/intents',status_code=201)
+def create_transaction_intent(c:TransactionIntentInput,user=Depends(identity)):
+    validate_bittensor_address(c.from_address); validate_bittensor_address(c.to_address)
+    if c.from_address==c.to_address: raise HTTPException(422,'Sender and recipient must differ.')
+    now=datetime.now(timezone.utc).isoformat(); intent_id='ti_'+secrets.token_urlsafe(24)
+    with db.begin() as conn:
+        existing=conn.execute(select(transaction_intents).where(transaction_intents.c.owner==user.name, transaction_intents.c.idempotency_key==c.idempotency_key)).mappings().first()
+        if existing: return dict(existing)
+        try:
+            conn.execute(insert(transaction_intents).values(id=intent_id,owner=user.name,network=c.network,from_address=c.from_address,to_address=c.to_address,amount_rao=str(c.amount_rao),status='created',idempotency_key=c.idempotency_key,created=now,updated=now))
+            conn.execute(insert(transaction_audit).values(intent_id=intent_id,owner=user.name,action='created',detail=c.model_dump(),created=now))
+        except IntegrityError as error: raise HTTPException(409,'Transaction intent already exists.') from error
+        return _intent(conn,user.name,intent_id)
+
+@router.get('/transactions')
+def transaction_history(user=Depends(identity),limit:int=Query(default=50,ge=1,le=200)):
+    with db.connect() as conn:
+        return [dict(row) for row in conn.execute(select(transaction_intents).where(transaction_intents.c.owner==user.name).order_by(transaction_intents.c.created.desc()).limit(limit)).mappings()]
+
+@router.get('/transactions/{intent_id}')
+def transaction_detail(intent_id:str,user=Depends(identity)):
+    with db.connect() as conn:
+        intent=_intent(conn,user.name,intent_id)
+        submission=conn.execute(select(transaction_submissions).where(transaction_submissions.c.intent_id==intent_id)).mappings().first()
+        receipt=conn.execute(select(transaction_receipts).where(transaction_receipts.c.intent_id==intent_id)).mappings().first()
+        events=[dict(row) for row in conn.execute(select(transaction_events).where(transaction_events.c.intent_id==intent_id).order_by(transaction_events.c.event_index))]
+        audit=[dict(row) for row in conn.execute(select(transaction_audit).where(transaction_audit.c.intent_id==intent_id).order_by(transaction_audit.c.id))]
+        return {**intent,'submission':dict(submission) if submission else None,'receipt':dict(receipt) if receipt else None,'events':events,'audit':audit}
+
+@router.post('/transactions/{intent_id}/submission',status_code=201)
+def record_transaction_submission(intent_id:str,c:TransactionSubmissionInput,user=Depends(identity)):
+    now=datetime.now(timezone.utc).isoformat()
+    with db.begin() as conn:
+        _intent(conn,user.name,intent_id)
+        existing=conn.execute(select(transaction_submissions).where(transaction_submissions.c.intent_id==intent_id)).mappings().first()
+        if existing:
+            if existing['extrinsic_hash'].lower()!=c.extrinsic_hash.lower(): raise HTTPException(409,'Intent already has a different submission.')
+            return dict(existing)
+        try: conn.execute(insert(transaction_submissions).values(intent_id=intent_id,extrinsic_hash=c.extrinsic_hash,submitted_at=now,status='submitted'))
+        except IntegrityError as error: raise HTTPException(409,'Extrinsic was already recorded.') from error
+        conn.execute(update(transaction_intents).where(transaction_intents.c.id==intent_id).values(status='submitted',updated=now))
+        conn.execute(insert(transaction_audit).values(intent_id=intent_id,owner=user.name,action='submitted',detail={'extrinsic_hash':c.extrinsic_hash},created=now))
+        return dict(conn.execute(select(transaction_submissions).where(transaction_submissions.c.intent_id==intent_id)).mappings().one())
+
+@router.post('/transactions/{intent_id}/receipt',status_code=201)
+def record_transaction_receipt(intent_id:str,c:TransactionReceiptInput,user=Depends(identity)):
+    now=datetime.now(timezone.utc).isoformat()
+    with db.begin() as conn:
+        _intent(conn,user.name,intent_id)
+        submission=conn.execute(select(transaction_submissions).where(transaction_submissions.c.intent_id==intent_id)).mappings().first()
+        if not submission or submission['extrinsic_hash'].lower()!=c.extrinsic_hash.lower(): raise HTTPException(409,'Record the matching submission first.')
+        existing=conn.execute(select(transaction_receipts).where(transaction_receipts.c.intent_id==intent_id)).mappings().first()
+        if existing: return dict(existing)
+        conn.execute(insert(transaction_receipts).values(intent_id=intent_id,extrinsic_hash=c.extrinsic_hash,block_hash=c.block_hash,block_number=c.block_number,finalized=int(c.finalized),dispatch_success=None if c.dispatch_success is None else int(c.dispatch_success),events=c.events,verified_at=now))
+        conn.execute(update(transaction_intents).where(transaction_intents.c.id==intent_id).values(status='finalized' if c.finalized else 'included',updated=now))
+        conn.execute(update(transaction_submissions).where(transaction_submissions.c.intent_id==intent_id).values(status='finalized' if c.finalized else 'included'))
+        for index,event_data in enumerate(c.events):
+            conn.execute(insert(transaction_events).values(intent_id=intent_id,event_index=index,module=str(event_data.get('module','')),name=str(event_data.get('name','')),data=event_data,created=now))
+        conn.execute(insert(transaction_audit).values(intent_id=intent_id,owner=user.name,action='receipt_verified',detail=c.model_dump(),created=now))
+        return dict(conn.execute(select(transaction_receipts).where(transaction_receipts.c.intent_id==intent_id)).mappings().one())
+
+@router.post('/transactions/{intent_id}/ticket',status_code=201)
+def issue_transaction_ticket(intent_id:str,user=Depends(identity)):
+    from reporting import render_ticket_pdf
+    now=datetime.now(timezone.utc).isoformat()
+    with db.begin() as conn:
+        intent=_intent(conn,user.name,intent_id)
+        receipt=conn.execute(select(transaction_receipts).where(transaction_receipts.c.intent_id==intent_id)).mappings().first()
+        if not receipt or not receipt['finalized'] or receipt['dispatch_success'] is not True:
+            raise HTTPException(409,'A ticket requires a finalized receipt with successful dispatch.')
+        events=receipt['events'] or []
+        transfer=next((event for event in events if str(event.get('name','')).lower()=='transfer'),None)
+        if transfer is None: raise HTTPException(409,'Verified transfer event is required before issuing a ticket.')
+        existing=conn.execute(select(tickets).where(tickets.c.intent_id==intent_id,tickets.c.owner==user.name)).mappings().first()
+        if existing: return dict(existing)
+        serial='TF-'+receipt['extrinsic_hash'][2:10].upper()
+        payload={**intent,'amount':str(Decimal(intent['amount_rao'])/Decimal(1000000000)),'asset':'TAO','extrinsic_hash':receipt['extrinsic_hash'],'block_hash':receipt['block_hash'],'block_number':receipt['block_number'],'finalized':True,'dispatch_success':True,'events':events,'explorer':f"https://testnet.explorer.opentensor.ai/#/extrinsic/{receipt['extrinsic_hash']}"}
+        try: conn.execute(insert(tickets).values(serial=serial,intent_id=intent_id,owner=user.name,data=payload,template_version='1',created=now))
+        except IntegrityError as error: raise HTTPException(409,'A ticket already exists for this transaction.') from error
+        return dict(conn.execute(select(tickets).where(tickets.c.intent_id==intent_id)).mappings().one())
+
+@router.get('/tickets')
+def list_tickets(user=Depends(identity),q:str|None=None,network:str|None=None,limit:int=Query(default=50,ge=1,le=200),offset:int=Query(default=0,ge=0)):
+    with db.connect() as conn:
+        rows=[dict(row) for row in conn.execute(select(tickets).where(tickets.c.owner==user.name).order_by(tickets.c.created.desc()).offset(offset).limit(limit)).mappings()]
+    return [row for row in rows if (not q or q.lower() in row['serial'].lower() or q.lower() in row['data'].get('extrinsic_hash','').lower()) and (not network or row['data'].get('network')==network)]
+
+@router.get('/tickets/{ticket_id}')
+def get_ticket(ticket_id:str,user=Depends(identity)):
+    with db.connect() as conn:
+        row=conn.execute(select(tickets).where(tickets.c.owner==user.name,((tickets.c.serial==ticket_id)|(tickets.c.id==int(ticket_id) if ticket_id.isdigit() else tickets.c.id==0)))).mappings().first()
+    if not row: raise HTTPException(404,'Ticket unavailable')
+    return dict(row)
+
+@router.get('/tickets/{ticket_id}/export')
+def export_ticket(ticket_id:str,format:Literal['pdf','json']='pdf',user=Depends(identity)):
+    from reporting import render_ticket_pdf
+    row=get_ticket(ticket_id,user)
+    if format=='json': return row
+    return Response(render_ticket_pdf(row),media_type='application/pdf',headers={'Content-Disposition':f"attachment; filename={row['serial']}.pdf"})
 
 @router.get('/reports/{key}/base')
 def base_report(key:int,user=Depends(identity)):
@@ -1024,6 +1205,102 @@ async def chain_intelligence(network:ChainNetwork,netuid:int,view:Literal['hyper
 async def chain_portfolio_read(network:ChainNetwork,address:str):
     validate_bittensor_address(address)
     return await sdk_read(chain_portfolio,network,address)
+
+@router.post('/wallet/{network}/{address}/snapshots',status_code=201)
+async def save_wallet_snapshot(network:ChainNetwork,address:str,user=Depends(identity)):
+    validate_bittensor_address(address)
+    portfolio=await chain_portfolio_read(network,address)
+    raw=json.dumps(portfolio,sort_keys=True,separators=(',',':')).encode(); integrity=hashlib.sha256(raw).hexdigest()
+    with db.begin() as conn:
+        existing=conn.execute(select(wallet_snapshots).where(wallet_snapshots.c.owner==user.name,wallet_snapshots.c.address==address,wallet_snapshots.c.network==network,wallet_snapshots.c.block_number==portfolio.get('block_number'),wallet_snapshots.c.source==portfolio.get('source','Bittensor SDK'))).mappings().first()
+        if existing:return dict(existing)
+        key=conn.execute(insert(wallet_snapshots).values(owner=user.name,address=address,network=network,observed_at=portfolio.get('observed_at',datetime.now(timezone.utc).isoformat()),block_number=portfolio.get('block_number'),source=portfolio.get('source','Bittensor SDK'),data=portfolio,integrity=integrity)).inserted_primary_key[0]
+        from wallet_events import contract
+        event=contract('portfolio_snapshot',user.name,address,network,{'snapshot_id':key,'block_number':portfolio.get('block_number'),'observed_at':portfolio.get('observed_at'),'source':portfolio.get('source','Bittensor SDK'),'integrity':integrity},'Synthetic local snapshot' if portfolio.get('simulation') else 'Confirmed chain observation',str(key))
+        conn.execute(insert(wallet_events).values(event_id=event['event_id'],owner=user.name,address=address,network=network,category=event['category'],classification=event['classification'],payload=event['payload'],status='pending',created=event['created'],attempts=0))
+        return {**dict(conn.execute(select(wallet_snapshots).where(wallet_snapshots.c.id==key)).mappings().one()),'event_id':event['event_id']}
+
+@router.get('/wallet/{network}/{address}/snapshots')
+def list_wallet_snapshots(network:ChainNetwork,address:str,user=Depends(identity),limit:int=Query(default=50,ge=1,le=200)):
+    validate_bittensor_address(address)
+    with db.connect() as conn:return [dict(row) for row in conn.execute(select(wallet_snapshots).where(wallet_snapshots.c.owner==user.name,wallet_snapshots.c.address==address,wallet_snapshots.c.network==network).order_by(wallet_snapshots.c.id.desc()).limit(limit)).mappings()]
+
+@router.get('/wallet/{network}/{address}/history')
+def wallet_history(network:ChainNetwork,address:str,days:int=Query(default=30,ge=1,le=365),user=Depends(identity)):
+    validate_bittensor_address(address)
+    from wallet_intelligence import history
+    with db.connect() as conn:
+        rows=[dict(row) for row in conn.execute(select(wallet_snapshots).where(wallet_snapshots.c.owner==user.name,wallet_snapshots.c.address==address,wallet_snapshots.c.network==network).order_by(wallet_snapshots.c.observed_at.asc())).mappings()]
+    return history(rows,days)
+
+@router.get('/wallet/{network}/{address}/alerts')
+def list_wallet_alerts(network:ChainNetwork,address:str,user=Depends(identity),unread:bool=False):
+    validate_bittensor_address(address)
+    with db.connect() as conn:
+        where=[wallet_alerts.c.owner==user.name,wallet_alerts.c.address==address]
+        if unread:where.append(wallet_alerts.c.read==0)
+        return [dict(row) for row in conn.execute(select(wallet_alerts).where(*where).order_by(wallet_alerts.c.id.desc()).limit(100)).mappings()]
+
+class WalletAlertRuleInput(BaseModel):
+    category:str=Field(min_length=3,max_length=48,pattern=r'^[a-z_]+$')
+    threshold:str=Field(min_length=1,max_length=80)
+    enabled:bool=True
+
+@router.get('/wallet/{network}/{address}/alert-rules')
+def list_wallet_alert_rules(network:ChainNetwork,address:str,user=Depends(identity)):
+    validate_bittensor_address(address)
+    with db.connect() as conn:return [dict(row) for row in conn.execute(select(wallet_alert_rules).where(wallet_alert_rules.c.owner==user.name,wallet_alert_rules.c.address==address).order_by(wallet_alert_rules.c.id)).mappings()]
+
+@router.post('/wallet/{network}/{address}/alert-rules',status_code=201)
+def upsert_wallet_alert_rule(network:ChainNetwork,address:str,c:WalletAlertRuleInput,user=Depends(identity)):
+    validate_bittensor_address(address); now=datetime.now(timezone.utc).isoformat()
+    with db.begin() as conn:
+        existing=conn.execute(select(wallet_alert_rules).where(wallet_alert_rules.c.owner==user.name,wallet_alert_rules.c.address==address,wallet_alert_rules.c.category==c.category)).mappings().first()
+        if existing:
+            conn.execute(update(wallet_alert_rules).where(wallet_alert_rules.c.id==existing['id']).values(threshold=c.threshold,enabled=int(c.enabled)))
+            return dict(conn.execute(select(wallet_alert_rules).where(wallet_alert_rules.c.id==existing['id'])).mappings().one())
+        key=conn.execute(insert(wallet_alert_rules).values(owner=user.name,address=address,category=c.category,threshold=c.threshold,enabled=int(c.enabled),created=now)).inserted_primary_key[0]
+        return dict(conn.execute(select(wallet_alert_rules).where(wallet_alert_rules.c.id==key)).mappings().one())
+
+class WalletEventInput(BaseModel):
+    category:str=Field(min_length=3,max_length=48,pattern=r'^[a-z_]+$')
+    payload:dict
+    value:str='0'
+    classification:str='Confirmed chain observation'
+
+@router.post('/wallet/{network}/{address}/events',status_code=201)
+def create_wallet_event(network:ChainNetwork,address:str,c:WalletEventInput,user=Depends(identity)):
+    validate_bittensor_address(address); from wallet_events import contract
+    event=contract(c.category,user.name,address,network,{**c.payload,'value':c.value},c.classification)
+    now=datetime.now(timezone.utc).isoformat()
+    with db.begin() as conn:
+        existing=conn.execute(select(wallet_events).where(wallet_events.c.event_id==event['event_id'],wallet_events.c.owner==user.name)).mappings().first()
+        if existing:return {'event':dict(existing),'duplicate':True,'alerts':[]}
+        key=conn.execute(insert(wallet_events).values(event_id=event['event_id'],owner=user.name,address=address,network=network,category=c.category,classification=c.classification,payload=event['payload'],status='pending',created=now,attempts=0)).inserted_primary_key[0]
+        # Alert evaluation is authoritative in the background worker. The API
+        # only persists the event and returns its durable pending status.
+        return {'event':dict(conn.execute(select(wallet_events).where(wallet_events.c.id==key)).mappings().one()),'duplicate':False,'alerts':[]}
+
+@router.get('/wallet/events/summary')
+def wallet_event_summary(user=Depends(identity)):
+    with db.connect() as conn:
+        rows=conn.execute(select(wallet_events.c.status,wallet_events.c.created,wallet_events.c.processed).where(wallet_events.c.owner==user.name)).all()
+    counts={status:sum(1 for row in rows if row.status==status) for status in ('pending','processing','processed','retryable_failure','terminal_failure')}
+    pending=[row.created for row in rows if row.status=='pending']
+    heartbeat=Path(os.getenv('TAOFORGE_WORKER_HEARTBEAT') or Path(os.getenv('TEMP','/tmp'))/'taoforge-worker-heartbeat')
+    return {'counts':counts,'total':len(rows),'oldest_pending':min(pending) if pending else None,'last_processed':max((row.processed for row in rows if row.processed),default=None),'worker_heartbeat':datetime.fromtimestamp(heartbeat.stat().st_mtime,timezone.utc).isoformat() if heartbeat.exists() else None,'expired_leases':sum(1 for row in rows if row.status=='processing')}
+
+@router.post('/wallet/alerts/{alert_id}/read')
+def mark_wallet_alert_read(alert_id:int,user=Depends(identity)):
+    with db.begin() as conn:
+        changed=conn.execute(update(wallet_alerts).where(wallet_alerts.c.id==alert_id,wallet_alerts.c.owner==user.name).values(read=1)).rowcount
+        if not changed:raise HTTPException(404,'Alert unavailable')
+    return {'id':alert_id,'read':True}
+
+@router.get('/wallet/operation-capabilities')
+def wallet_operation_capabilities():
+    from wallet_operations import capabilities
+    return capabilities()
 
 @router.get('/chain/{network}/identity/{address}')
 async def chain_identity_read(network:ChainNetwork,address:str):

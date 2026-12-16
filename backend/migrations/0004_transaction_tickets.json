@@ -1,0 +1,10 @@
+{
+  "sqlite": [
+    "CREATE TABLE transaction_tickets (id INTEGER PRIMARY KEY, serial VARCHAR(32) NOT NULL UNIQUE, intent_id VARCHAR(64) NOT NULL UNIQUE REFERENCES transaction_intents(id), owner VARCHAR NOT NULL, data JSON NOT NULL, template_version VARCHAR(16) NOT NULL, created VARCHAR NOT NULL)",
+    "CREATE INDEX ix_transaction_tickets_owner ON transaction_tickets(owner)"
+  ],
+  "postgresql": [
+    "CREATE TABLE transaction_tickets (id SERIAL PRIMARY KEY, serial VARCHAR(32) NOT NULL UNIQUE, intent_id VARCHAR(64) NOT NULL UNIQUE REFERENCES transaction_intents(id), owner VARCHAR NOT NULL, data JSON NOT NULL, template_version VARCHAR(16) NOT NULL, created VARCHAR NOT NULL)",
+    "CREATE INDEX ix_transaction_tickets_owner ON transaction_tickets(owner)"
+  ]
+}

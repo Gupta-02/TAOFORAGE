@@ -1,5 +1,15 @@
 # TaoForge execution progress
 
+## Transaction ticket slice · 16 December 2026
+
+Added `TransactionTicket.tsx` and connected it to the real Substrate transfer
+receipt. A ticket is rendered only after finalized dispatch success and includes
+the actual extrinsic hash, finalized block, sender, recipient, network and
+events. Print and SVG image export are available, with a responsive mobile
+layout and print stylesheet. Typecheck and production build passed; deployed
+as commit `ce865c7`. PDF export, persistent Ticket Vault records, and live
+authorized acceptance remain incomplete.
+
 ## Current resumption checkpoint · 16 December 2026
 
 Final update: the contrast-corrected web image built and deployed, `node qa_accessibility.cjs` passed all 12 route/viewport checks, `node qa_controls.cjs` passed again, and the finished landing page was visually inspected in the in-app browser. Final network-enabled `python qa_post_audit.py` passed controlled scoring/PDF, public testnet, simulated wallets and queue/worker restart. Continue with the unimplemented CoPay payment architecture, research history, general external validator adapters and historical executable restoration.
@@ -113,3 +123,22 @@ isolation probe. Keep external execution disabled until the security acceptance
 criteria and review pass. Then obtain operator-provided access for live TaoStats,
 wallet-extension and authorized Base receipt testing. See MISSING_FEATURES.md
 for the remaining priorities.
+
+## P0 production-readiness pass · 16 December 2026
+
+Implemented repository-controlled transaction persistence foundations:
+
+- Added checksummed migration `0003_transaction_lifecycle.json` for intents,
+  submissions, events, receipts and audit records.
+- Added authenticated, workspace-scoped APIs for idempotent intent creation,
+  submission recording, receipt/event persistence, detail retrieval and history.
+- Added duplicate-submission protection and receipt-before-submission checks.
+- Added explicit `/api/ready` readiness reporting with database and worker
+  heartbeat status, plus configurable CORS middleware.
+- Made the frontend demo fallback visibly identify itself as non-persistent when
+  the production API origin is not configured.
+
+Verification: `.venv\\Scripts\\python.exe -m pytest -q backend` passed 52 tests.
+`python -m py_compile backend/api.py` passed. A genuine funded wallet approval,
+hosted API credentials and production deployment remain external blockers; no
+transaction was signed or broadcast during this pass.

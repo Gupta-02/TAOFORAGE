@@ -201,3 +201,15 @@ def render_pdf(snapshot):
                          'No financial loss is estimated. A successful mitigation applies only under the tested conditions.'))
     document.build(story,onFirstPage=_page,onLaterPages=_page)
     return data.getvalue()
+
+def render_ticket_pdf(ticket):
+    """Render only persisted, independently verified ticket data."""
+    from reportlab.lib.pagesizes import landscape
+    from reportlab.platypus import Table, TableStyle
+    data=BytesIO(); document=SimpleDocTemplate(data,pagesize=(260*mm,105*mm),leftMargin=12*mm,rightMargin=12*mm,topMargin=10*mm,bottomMargin=10*mm,title=ticket['serial'],author='TaoForge')
+    styles={'title':ParagraphStyle('ticket-title',fontName='Helvetica-Bold',fontSize=20,textColor=colors.HexColor('#24211c')),'body':ParagraphStyle('ticket-body',fontName='Courier',fontSize=8.5,leading=12,textColor=colors.HexColor('#24211c')),'stamp':ParagraphStyle('ticket-stamp',fontName='Helvetica-Bold',fontSize=16,textColor=colors.HexColor('#8d2929'))}
+    d=ticket['data']; rows=[['TAOFORGE · VERIFIED TRANSACTION CERTIFICATE',ticket['serial']],['TRANSFER',f"{d.get('amount','')} {d.get('asset','TAO')}"],['NETWORK',d.get('network','test')],['FROM',d.get('from_address','')],['TO',d.get('to_address','')],['EXTRINSIC',d.get('extrinsic_hash','')],['BLOCK',str(d.get('block_number',''))],['STATUS','FINALIZED · DISPATCH SUCCESS']]
+    table=Table([[Paragraph(str(a),styles['body']),Paragraph(str(b),styles['body'])] for a,b in rows],colWidths=[35*mm,190*mm])
+    table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#f3ebdd')),('BOX',(0,0),(-1,-1),1.5,colors.HexColor('#a68a55')),('INNERGRID',(0,1),(-1,-1),.25,colors.HexColor('#d4c39d')),('LEFTPADDING',(0,0),(-1,-1),6),('RIGHTPADDING',(0,0),(-1,-1),6),('TOPPADDING',(0,0),(-1,-1),5),('BOTTOMPADDING',(0,0),(-1,-1),5)]))
+    document.build([Paragraph('TAOFORGE',styles['title']),Spacer(1,4),table,Spacer(1,4),Paragraph('Independently verified from the persisted chain receipt. '+str(d.get('explorer','')),styles['body'])])
+    return data.getvalue()

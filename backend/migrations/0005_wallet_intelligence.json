@@ -1,0 +1,14 @@
+{
+  "sqlite": [
+    "CREATE TABLE wallet_portfolio_snapshots (id INTEGER PRIMARY KEY, owner VARCHAR NOT NULL, address VARCHAR(64) NOT NULL, network VARCHAR(24) NOT NULL, observed_at VARCHAR NOT NULL, block_number INTEGER, source VARCHAR NOT NULL, data JSON NOT NULL, integrity VARCHAR(64) NOT NULL, CONSTRAINT uq_wallet_snapshot UNIQUE(owner,address,network,block_number,source))",
+    "CREATE INDEX ix_wallet_snapshots_owner ON wallet_portfolio_snapshots(owner)",
+    "CREATE TABLE wallet_alerts (id INTEGER PRIMARY KEY, owner VARCHAR NOT NULL, address VARCHAR(64) NOT NULL, category VARCHAR(48) NOT NULL, title VARCHAR(160) NOT NULL, message VARCHAR(500) NOT NULL, source VARCHAR NOT NULL, reference VARCHAR(200), read INTEGER NOT NULL, created VARCHAR NOT NULL, dedupe_key VARCHAR(160) NOT NULL, CONSTRAINT uq_wallet_alert UNIQUE(owner,dedupe_key))",
+    "CREATE INDEX ix_wallet_alerts_owner ON wallet_alerts(owner)"
+  ],
+  "postgresql": [
+    "CREATE TABLE wallet_portfolio_snapshots (id SERIAL PRIMARY KEY, owner VARCHAR NOT NULL, address VARCHAR(64) NOT NULL, network VARCHAR(24) NOT NULL, observed_at VARCHAR NOT NULL, block_number INTEGER, source VARCHAR NOT NULL, data JSON NOT NULL, integrity VARCHAR(64) NOT NULL, CONSTRAINT uq_wallet_snapshot UNIQUE(owner,address,network,block_number,source))",
+    "CREATE INDEX ix_wallet_snapshots_owner ON wallet_portfolio_snapshots(owner)",
+    "CREATE TABLE wallet_alerts (id SERIAL PRIMARY KEY, owner VARCHAR NOT NULL, address VARCHAR(64) NOT NULL, category VARCHAR(48) NOT NULL, title VARCHAR(160) NOT NULL, message VARCHAR(500) NOT NULL, source VARCHAR NOT NULL, reference VARCHAR(200), read INTEGER NOT NULL, created VARCHAR NOT NULL, dedupe_key VARCHAR(160) NOT NULL, CONSTRAINT uq_wallet_alert UNIQUE(owner,dedupe_key))",
+    "CREATE INDEX ix_wallet_alerts_owner ON wallet_alerts(owner)"
+  ]
+}

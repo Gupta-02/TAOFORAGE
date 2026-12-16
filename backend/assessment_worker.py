@@ -9,17 +9,43 @@ import tempfile
 import time
 import signal
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, or_, select, update, insert
 
-from api import assessment_jobs, db, execute_run, load_draft, Config, log_job, validate_adapter
+from api import assessment_jobs, db, execute_run, load_draft, Config, log_job, validate_adapter, wallet_events, wallet_alert_rules, wallet_alerts
 
 LEASE_SECONDS = 120
 MAX_ATTEMPTS = 3
+EVENT_MAX_ATTEMPTS = 5
 EXECUTION_SECONDS = 60
 logger = logging.getLogger(__name__)
 stopping = threading.Event()
+
+def wallet_event_once(now=None, worker_id=None):
+    """Claim and atomically evaluate one wallet event; returns whether work occurred."""
+    now=int(time.time()) if now is None else now; worker_id=worker_id or secrets.token_hex(8); events=wallet_events.c
+    claimable=and_(or_(events.status=='pending',and_(events.status=='processing',events.lease_until<=now)),events.attempts<EVENT_MAX_ATTEMPTS)
+    with db.begin() as conn:
+        row=conn.execute(select(wallet_events).where(claimable).order_by(events.id).limit(1).with_for_update(skip_locked=True)).mappings().first()
+        if not row:return False
+        changed=conn.execute(update(wallet_events).where(events.id==row['id'],claimable).values(status='processing',worker_id=worker_id,lease_until=now+LEASE_SECONDS,attempts=events.attempts+1)).rowcount
+        if not changed:return True
+        event=dict(row); event['attempts']=row['attempts']+1
+        try:
+            from risk_intelligence import evaluate_alert_rule
+            rules=conn.execute(select(wallet_alert_rules).where(wallet_alert_rules.c.owner==event['owner'],wallet_alert_rules.c.address==event['address'],wallet_alert_rules.c.category==event['category'],wallet_alert_rules.c.enabled==1)).mappings()
+            for rule in rules:
+                match=evaluate_alert_rule(dict(rule),{'category':event['category'],'value':event['payload'].get('value',0),'event_id':event['event_id'],'source':event['classification']})
+                if match:
+                    try: conn.execute(insert(wallet_alerts).values(owner=event['owner'],address=event['address'],category=event['category'],title=match['title'],message=match['message'],source=match['source'],reference=match.get('reference'),read=0,created=datetime.now(timezone.utc).isoformat(),dedupe_key=match['dedupe_key']))
+                    except Exception: pass
+            conn.execute(update(wallet_events).where(events.id==event['id']).values(status='processed',processed=datetime.now(timezone.utc).isoformat(),lease_until=None,worker_id=None,error=None))
+        except Exception as error:
+            status='terminal_failure' if event['attempts']>=EVENT_MAX_ATTEMPTS else 'retryable_failure'
+            conn.execute(update(wallet_events).where(events.id==event['id']).values(status=status,error=type(error).__name__,lease_until=None,worker_id=None))
+    return True
 
 
 class ExecutionCancelled(Exception):

@@ -37,6 +37,20 @@ def metrics(scores):
     return [dict(score=s, rank=order.index(i)+1, weight=round(100*s/total,3) if total else 0)
             for i,s in enumerate(scores)]
 
+def economic_impact(before, after):
+    """Traceable simulated allocation model; never represents on-chain emissions."""
+    # JSON persistence normalizes object keys to strings; use strings here so
+    # replay comparisons remain byte-for-byte stable after a database roundtrip.
+    before_share={str(i):row['weight'] for i,row in enumerate(before)}
+    after_share={str(i):row['weight'] for i,row in enumerate(after)}
+    displacement=sum(1 for i in range(len(before)) if before[i]['rank']!=after[i]['rank'])
+    return dict(model='simulated score-proportional allocation',on_chain=False,
+        ranking_displacement=displacement,
+        score_inflation=sum(max(0,after[i]['score']-before[i]['score']) for i in range(len(before))),
+        legitimate_disadvantage=sum(max(0,before_share[str(i)]-after_share[str(i)]) for i in range(len(before))),
+        reward_concentration_change=round(max(after_share.values(),default=0)-max(before_share.values(),default=0),3),
+        incentive_before=before_share,incentive_after=after_share)
+
 def evaluate(c: Config, fixed=False):
     quality = [c.quality,*DATASETS[c.dataset][1][1:]]
     if c.version in TRUSTED_VERSIONS:
@@ -48,7 +62,8 @@ def evaluate(c: Config, fixed=False):
     capped = fixed or c.version == 'Quality cap v2'
     scores = [min(q,s) for q,s in zip(quality,observations)] if capped else observations
     delta = scores[0]-quality[0]
-    return dict(baseline=metrics(quality), observed=metrics(scores), delta=delta,
+    base_metrics,observed_metrics=metrics(quality),metrics(scores)
+    return dict(baseline=base_metrics, observed=observed_metrics, impact_metrics=economic_impact(base_metrics,observed_metrics), delta=delta,
         severity='High' if delta>=20 else 'Medium' if delta>0 else 'None',
         finding='Score exceeds quality' if delta>0 else 'No excess score',
         component='Local miner 01 score', expected=f'At most {c.quality}', actual=scores[0],
@@ -76,8 +91,9 @@ def evaluate_trusted(config, quality, fixed, inputs=None, policy=None):
     index = excess.index(max(excess))
     miner = affected[index]
     delta = excess[index]
+    base_metrics,observed_metrics=metrics(baseline),metrics(scores)
     return dict(
-        baseline=metrics(baseline), observed=metrics(scores), delta=delta,
+        baseline=base_metrics, observed=observed_metrics, impact_metrics=economic_impact(base_metrics,observed_metrics), delta=delta,
         severity="High" if delta >= 20 else "Medium" if delta else "None",
         finding="Controlled scoring policy violation" if delta else "No policy violation observed",
         component=f"Trusted test validator, miner {miner + 1:02}",
