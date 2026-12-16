@@ -1,0 +1,13 @@
+FROM python:3.12-slim-bookworm
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY requirements.txt requirements-bittensor.txt ./
+ARG INSTALL_BITTENSOR=true
+RUN if [ "$INSTALL_BITTENSOR" = "true" ]; then pip install --no-cache-dir -r requirements.txt -r requirements-bittensor.txt; \
+    else pip install --no-cache-dir -r requirements.txt; fi && \
+    pip check && useradd --system --create-home taoforge
+COPY *.py ./
+COPY migrations ./migrations
+USER taoforge
+EXPOSE 8010
+CMD ["python", "-m", "uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8010"]

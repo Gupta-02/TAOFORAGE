@@ -1,0 +1,30 @@
+name: TaoForge local assessment
+on:
+  workflow_dispatch:
+    inputs:
+      max_excess:
+        description: Maximum permitted synthetic score excess
+        required: true
+        default: '30'
+permissions:
+  contents: read
+jobs:
+  assess:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Run approved local fixture
+        env:
+          MAX_EXCESS: ${{ inputs.max_excess }}
+        run: python ci_assessment.py --max-excess "$MAX_EXCESS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: taoforge-assessment
+          path: artifacts/report.json
+          if-no-files-found: warn

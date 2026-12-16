@@ -1,0 +1,16 @@
+{
+  "sqlite": [
+    "CREATE TABLE IF NOT EXISTS offline_evaluations (id VARCHAR(32) PRIMARY KEY, owner VARCHAR NOT NULL, request_id VARCHAR(64) NOT NULL, status VARCHAR(16) NOT NULL, attempts INTEGER NOT NULL, lease INTEGER NOT NULL, claim VARCHAR(32), specification JSON NOT NULL, fingerprint VARCHAR(64) NOT NULL, result JSON, created VARCHAR NOT NULL, UNIQUE(owner, request_id))",
+    "CREATE INDEX IF NOT EXISTS ix_offline_owner ON offline_evaluations (owner, created)",
+    "CREATE INDEX IF NOT EXISTS ix_offline_status ON offline_evaluations (status, lease)",
+    "CREATE TABLE IF NOT EXISTS adapter_pins (owner VARCHAR NOT NULL, name VARCHAR(64) NOT NULL, version VARCHAR(64) NOT NULL, digest VARCHAR(64) NOT NULL, manifest JSON NOT NULL, PRIMARY KEY(owner,name,version))",
+    "CREATE TABLE IF NOT EXISTS report_requests (owner VARCHAR NOT NULL, request_id VARCHAR(64) NOT NULL, report INTEGER NOT NULL REFERENCES records(id), PRIMARY KEY(owner,request_id))"
+  ],
+  "postgresql": [
+    "CREATE TABLE IF NOT EXISTS offline_evaluations (id VARCHAR(32) PRIMARY KEY, owner VARCHAR NOT NULL, request_id VARCHAR(64) NOT NULL, status VARCHAR(16) NOT NULL, attempts INTEGER NOT NULL, lease INTEGER NOT NULL, claim VARCHAR(32), specification JSON NOT NULL, fingerprint VARCHAR(64) NOT NULL, result JSON, created VARCHAR NOT NULL, UNIQUE(owner, request_id))",
+    "CREATE INDEX IF NOT EXISTS ix_offline_owner ON offline_evaluations (owner, created)",
+    "CREATE INDEX IF NOT EXISTS ix_offline_status ON offline_evaluations (status, lease)",
+    "CREATE TABLE IF NOT EXISTS adapter_pins (owner VARCHAR NOT NULL, name VARCHAR(64) NOT NULL, version VARCHAR(64) NOT NULL, digest VARCHAR(64) NOT NULL, manifest JSON NOT NULL, PRIMARY KEY(owner,name,version))",
+    "CREATE TABLE IF NOT EXISTS report_requests (owner VARCHAR NOT NULL, request_id VARCHAR(64) NOT NULL, report INTEGER NOT NULL REFERENCES records(id), PRIMARY KEY(owner,request_id))"
+  ]
+}

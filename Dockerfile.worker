@@ -1,0 +1,2 @@
+FROM taoforge-api:local
+CMD ["python", "assessment_worker.py"]

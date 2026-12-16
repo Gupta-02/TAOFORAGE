@@ -1,0 +1,141 @@
+'use client'
+import {useEffect,useState} from 'react'
+import {usePathname,useRouter} from 'next/navigation'
+import {sections,workspacePath} from './workspace-sections'
+import {Brand,Button,Theme} from './ui'
+import {pages,icons} from './Preview'
+import SubnetCatalog from './SubnetCatalog'
+import {TaostatsStatus,TaostatsResearch} from './TaostatsIntegration'
+import WorkspaceSwitcher from './WorkspaceSwitcher'
+import WalletConnect,{watchWalletAccount,clearWalletConnection} from './WalletConnect'
+import FindingRegistry from './FindingRegistry'
+import ReportPanel from './ReportPanel'
+import ExternalPanel from './ExternalPanel'
+import {Comparison,Metric,Finding,download} from './Evidence'
+type Entry={id:number,kind:string,data:any,created:string}
+const versions=['Local simulation v1','Quality cap v2','Trusted scorer v1','Trusted scorer v2']
+const isTrusted=(version:string)=>version.startsWith('Trusted scorer ')
+const scenarios=['Cached response','Quality mismatch','Boundary tie']
+async function api(path:string,body?:object){
+ const res=await fetch('/api/v1/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:sessionStorage.taotoken||'','X-Workspace-ID':sessionStorage.taoWorkspace||'',...(body&&path.startsWith('reports/')?{'Idempotency-Key':crypto.randomUUID()}:{})},body:JSON.stringify(body)})
+ if(res.status===401)sessionStorage.removeItem('taotoken')
+ const out=await res.json().catch(()=>({detail:'Local API unavailable'}))
+ if(!res.ok)throw Error(typeof out.detail==='string'?out.detail:'Check the input values.')
+ return out
+}
+export default function Workspace({start}:{start:string}){
+ const [state,setState]=useState<{name:string,account:string,role:string,live_subnet_count:number,items:Entry[]}>(),[busy,wait]=useState(false),[error,fail]=useState('')
+ const pathname=usePathname()
+ const router=useRouter()
+ const routeSection=sections.findIndex(([slug])=>pathname==='/workspace/'+slug)
+ const [fallbackPage,setFallbackPage]=useState(start==='demo'?2:0)
+ const page=routeSection<0?fallbackPage:routeSection
+ function go(index:number){
+  if(routeSection<0&&start!=='demo')setFallbackPage(index)
+  else router.push(workspacePath(index))
+ }
+ const [index,pick]=useState(0),[scenario,choose]=useState(scenarios[0]),[quality,setQ]=useState('68'),[base,setBase]=useState<Metric[]>(),[search,filter]=useState(''),[selected,select]=useState(0)
+ const [dataset,setDataset]=useState('synthetic-eight/v1'),[datasets,setDatasets]=useState<{id:string,name:string}[]>([])
+ const [jobs,setJobs]=useState<Record<number,{status:string,run_id:number|null,error:string|null}>>({})
+ const loadJobs=async()=>setJobs(Object.fromEntries((await api('assessment-jobs')).map(
+  (job:{draft_id:number})=>[job.draft_id,job])))
+ useEffect(()=>{
+  if(!state||page!==3)return
+  const poll=()=>loadJobs().catch(e=>fail(e.message))
+  void poll()
+  const interval=window.setInterval(poll,2000)
+  return ()=>window.clearInterval(interval)
+ },[state?.name,page])
+ const [strategies,setStrategies]=useState<{id:string}[]>([])
+ useEffect(()=>{
+  if(!state||page!==2)return
+  Promise.all([api('datasets'),api('strategies')]).then(([d,s])=>{setDatasets(d);setStrategies(s)}).catch(e=>fail(e.message))
+ },[state?.name,page])
+ async function action(fn:()=>Promise<void>){
+  wait(true);fail('')
+  try{await fn()}catch(e){fail((e as Error).message)}finally{wait(false)}
+ }
+ const refresh=async()=>setState(await api('state'))
+ const enter=async()=>{
+  if(!sessionStorage.taotoken){
+   sessionStorage.removeItem('taoWorkspace')
+   sessionStorage.taotoken=(await api('guest',{})).token
+  }
+  await refresh()
+ }
+ function useWallet(token:string){
+  sessionStorage.removeItem('taoWorkspace')
+  sessionStorage.taotoken=token
+  router.replace(workspacePath(0))
+ }
+ useEffect(()=>{if(start==='demo')action(enter)},[])
+ useEffect(()=>{
+  if(!state?.account||!/^(wallet|bittensor)\./.test(state.account))return
+  let ending=false
+  return watchWalletAccount(state.account,()=>{
+   if(ending)return
+   ending=true
+   void api('logout',{}).catch(()=>{}).finally(()=>{
+    clearWalletConnection();sessionStorage.removeItem('taotoken');sessionStorage.removeItem('taoWorkspace')
+    location.href='/?workspace=wallet'
+   })
+  })
+ },[state?.account])
+ const notice=<div role="status">{error&&<p className="error">{error}</p>}{busy&&'Working…'}</div>
+ if(!state)return <div className="auth"><Brand/>{start==='demo'?
+  <>{notice}{error&&<><Button onClick={()=>action(enter)}>Retry</Button><Button variant="soft" onClick={()=>{sessionStorage.removeItem('taoWorkspace');location.reload()}}>Open personal workspace</Button></>}</>:
+  <article><h2>Connect wallet</h2><WalletConnect onConnected={useWallet}/>
+  <a href={workspacePath(2)}>Continue as guest</a></article>}</div>
+ const items=state.items,runs=items.filter(x=>x.kind==='run'),adapters=[{subnet:'SN 01',version:versions[0]},...items.filter(x=>x.kind==='adapter').reverse().map(x=>x.data)]
+ const current=adapters[index]||adapters[0],trusted=isTrusted(current.version)
+ const available=strategies.filter(s=>trusted?!['Quality mismatch','Boundary tie'].includes(s.id):scenarios.includes(s.id))
+ const config={...current,scenario:available.some(s=>s.id===scenario)?scenario:scenarios[0],quality:+quality,dataset}
+ const run=runs.find(x=>x.id===selected)||runs[0],result=run?.data.result
+ const latest=(kind:string)=>items.find(x=>x.kind===kind&&x.data.run===run?.id)?.data
+ const fix=latest('fix'),replay=latest('replay')
+ function switchPage(i:number){go(i);fail('');window.scrollTo({top:0,behavior:'instant'})}
+ const history=(list:Entry[])=>list.length?list.map(x=><button className="record" key={x.id} onClick={()=>{select(x.id);switchPage(6)}}>#{x.id} · {x.data.config.subnet} · {x.data.config.scenario} · {x.data.result.severity} · Completed ↗</button>):<p>No assessments yet.</p>
+ const lab=<Button onClick={()=>switchPage(2)}>Open ForgeLab</Button>
+ const account=<><Theme/>{state.account?.startsWith('guest.')&&<a href="/?workspace=wallet">Connect wallet</a>}<button onClick={()=>action(async()=>{try{await api('logout',{})}finally{clearWalletConnection();sessionStorage.removeItem('taotoken');sessionStorage.removeItem('taoWorkspace');location.href='/'}})}>{/^(wallet|bittensor)\./.test(state.account)?'Disconnect wallet':'Exit workspace'}</button></>
+ return <div className="workspace"><aside aria-label="Workspace sections"><Brand/>{pages.map((n,i)=>{const Icon=icons[i];return <button key={n} className={page===i?'chosen':''} onClick={()=>switchPage(i)}><Icon size={17}/>{n}</button>})}</aside>
+ <main><div className="row"><a href="/">TaoForge</a><WorkspaceSwitcher request={api}/><details className="profile"><summary>{state.account?.startsWith('guest.')?'Guest':/^(wallet|bittensor)\./.test(state.account)?state.account.split('.')[1].slice(0,6)+'…'+state.account.slice(-4):state.account} ▾</summary><div className="dropdown">{account}</div></details></div>
+ <select aria-label="Navigation" className="phone" value={page} onChange={e=>switchPage(+e.target.value)}>{pages.map((n,i)=><option key={n} value={i}>{n}</option>)}</select>
+ <h2>{pages[page]}</h2><p>{page===1?"Subnet discovery and validator adapters":"Controlled datasets and local scoring"}</p>{notice}
+ {page===0&&<><article><h3>{new Set(adapters.map(a=>a.subnet)).size} subnets · {runs.length} completed assessments</h3><p>{state.live_subnet_count} registered Finney subnets · Local simulation adapter ready</p>{['High','Medium','None'].map(s=><p key={s}>{s} risk · {runs.filter(x=>x.data.result.severity===s).length}</p>)}{lab}</article><article><h3>Recent activity</h3>{history(runs.slice(0,5))}<button onClick={()=>go(8)}>Latest reports →</button></article></>}
+ {page===1&&<><SubnetCatalog request={api} onRegistered={refresh} openLab={()=>go(2)}/><form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));action(async()=>{await api('adapter',body);await refresh();pick(adapters.length);setBase(undefined);go(2)})}}>
+ <h3>Validator adapters</h3><label>Subnet name<input name="subnet" required maxLength={64} placeholder="My local subnet"/></label><label>Scoring adapter<select name="version">{versions.map(v=><option key={v}>{v}</option>)}</select></label><Button disabled={busy}>Register adapter</Button></form>
+ <input aria-label="Search" placeholder="Search registered subnets" value={search} onChange={e=>filter(e.target.value)}/>{adapters.filter(a=>a.subnet.toLowerCase().includes(search.toLowerCase())).map((a,i)=><article key={i}><h3>{a.subnet}</h3><p>{a.version} · Local · {isTrusted(a.version)?'Controlled validator':a.version===versions[0]?'Observed score':'Minimum of quality and observation'}</p>{isTrusted(a.version)&&<button disabled={busy} onClick={()=>action(async()=>{await api('adapters/repin',a);await refresh()})}>Pin current release</button>}{history(runs.filter(x=>x.data.config.subnet===a.subnet&&x.data.config.version===a.version))}</article>)}</>}
+ {page===2&&<><form onChange={()=>setBase(undefined)} onSubmit={e=>{e.preventDefault();action(async()=>{if(!base){setBase(await api('baseline',config));return}const saved=await api('run',config);await refresh();select(saved.id);switchPage(6)})}}>
+ <label>Subnet and scoring implementation<select value={index} onChange={e=>pick(+e.target.value)}>{adapters.map((a,i)=><option key={i} value={i}>{a.subnet} · {a.version}</option>)}</select></label><button type="button" onClick={()=>go(1)}>Register another adapter →</button>
+ <label>Dataset<select value={dataset} onChange={e=>setDataset(e.target.value)}>{datasets.map(d=><option key={d.id} value={d.id}>{d.name} · {d.id}</option>)}</select></label>
+ <label>Scenario<select value={config.scenario} onChange={e=>choose(e.target.value)}>{available.map(s=><option key={s.id}>{s.id}</option>)}</select></label>
+ <label>Miner 01 quality (1–100)<input required type="number" min={1} max={100} value={quality} onChange={e=>setQ(e.target.value)}/></label>
+ {base&&<p>Baseline scores · {base.map(m=>m.score).join(' / ')}</p>}<Button disabled={busy}>{base?'Run assessment':'Run baseline'}</Button>
+ <button type="button" disabled={busy} onClick={()=>action(async()=>{await api('assessments',config);await refresh();go(3)})}>Save draft</button></form>
+ <p>{trusted?'Runs the bundled trusted validator against paired controlled inputs.':'Simulation fixtures substitute predetermined observations.'}</p></>}
+ {page===3&&<><article><h3>Assessment drafts</h3>
+ {items.filter(x=>x.kind==='draft').length===0&&<p>No drafts saved.</p>}
+ {items.filter(x=>x.kind==='draft').map(x=><p key={x.id}>#{x.id} · {x.data.config.subnet} · {x.data.config.scenario}
+ <span> · {jobs[x.id]?.status||'Draft'} {jobs[x.id]?.error}</span>
+ {!jobs[x.id]&&<button disabled={busy} onClick={()=>action(async()=>{await api('assessments/'+x.id+'/queue',{});await loadJobs()})}>Queue draft</button>}
+ {['Queued','Running'].includes(jobs[x.id]?.status)&&<button disabled={busy} onClick={()=>action(async()=>{await api('assessments/'+x.id+'/cancel',{});await loadJobs()})}>{jobs[x.id]?.status==='Queued'?'Cancel queued assessment':'Cancel running assessment'}</button>}
+ {jobs[x.id]?.run_id&&<button disabled={busy} onClick={()=>action(async()=>{await refresh();select(jobs[x.id].run_id!);switchPage(6)})}>View results</button>}</p>)}</article>
+ <article><h3>Completed assessments</h3>{history(runs)}{lab}</article></>}
+ {page===4&&<FindingRegistry request={api} runs={runs} open={id=>{select(id);switchPage(6)}}/>}
+ {page>=5&&page<=8&&(!run?<article><p>Run an assessment to create evidence.</p>{lab}</article>:<>
+ <select aria-label="Assessment" value={run.id} onChange={e=>select(+e.target.value)}>{runs.map(x=><option key={x.id} value={x.id}>#{x.id} · {x.data.config.subnet} · {x.data.config.scenario} · {x.data.result.finding}</option>)}</select>
+ <Finding run={run} fix={fix}/>
+ {page===5&&<article><Button disabled={busy} onClick={()=>action(async()=>{await api('replay/'+run.id,{});await refresh()})}>Replay inputs</Button>{replay&&<p>{replay.match?'All outputs match':'Output mismatch'} · {result.actual} → {replay.result.actual}</p>}<button onClick={()=>download(run,fix,replay)}>Export evidence ↓</button></article>}
+ {page===7&&result.delta>0&&<><form key={run.id} onSubmit={e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));action(async()=>{await api('mitigations',{...data,run:run.id});await refresh()})}}>
+ <label>Mitigation note<input required maxLength={400} name="note" defaultValue="Cap scores at measured quality"/></label>
+ <label>Candidate version<select name="version" defaultValue={isTrusted(run.data.config.version)?'Trusted scorer v2':'Quality cap v2'}>{versions.filter(v=>isTrusted(v)===isTrusted(run.data.config.version)).map(v=><option key={v}>{v}</option>)}</select></label>
+ <Button disabled={busy}>Register mitigation</Button></form>
+ <article><h3>Mitigation attempts</h3>{items.filter(x=>x.kind==='mitigation'&&x.data.run===run.id).map(x=><p key={x.id}>#{x.id} · {x.data.version} · {x.data.note} <button disabled={busy} onClick={()=>action(async()=>{await api('mitigations/'+x.id+'/verify',{});await refresh()})}>Verify candidate</button></p>)}
+ {fix&&<strong>Excess score {result.delta} → {fix.result.delta} · {fix.status|| (fix.verified?'Passed':'Failed')}</strong>}</article></>}
+ {page===8&&<><ReportPanel key={run.id} reports={items.filter(x=>x.kind==='report'&&x.data.run===run.id)} generate={()=>action(async()=>{await api('reports/'+run.id,{});await refresh()})} busy={busy}/><Button variant='soft' onClick={()=>download(run,fix,replay,true)}>Download technical report</Button></>}
+ <Comparison result={result} fixed={fix?.result}/>
+ {(page===5||page===7)&&<article><h3>{page===5?'Replay history':'Verification history'}</h3>{items.filter(x=>x.kind===(page===5?'replay':'fix')&&x.data.run===run.id).map(x=><p key={x.id}>{new Date(x.created).toLocaleString()} · {page===5?(x.data.match?'Outputs match':'Output mismatch'):(x.data.verified?'Fixed under tested conditions':'Still reproducible')+' · '+x.data.note}</p>)}</article>}
+ <div className="actions">{[5,7,8].filter(i=>i!==page).map(i=><Button key={i} variant="soft" onClick={()=>switchPage(i)}>{pages[i]}</Button>)}</div></>)}
+ {page===9&&<><TaostatsStatus request={api}/><TaostatsResearch request={api}/><ExternalPanel request={api}/><article><h3>Local simulation · Connected</h3><p>JSON evidence export is available in Replay Engine. Read-only Bittensor discovery is available in Subnet Explorer.</p><button onClick={()=>go(5)}>Replay Engine →</button></article></>}
+ {page===10&&<article><h3>Appearance</h3>{account}<h3>Activity log</h3>{items.map(x=><p key={x.id}>{new Date(x.created).toLocaleString()} · {x.kind} {x.kind==='audit'&&x.data}</p>)}</article>}</main></div>
+}

@@ -1,0 +1,66 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: taoforge
+      POSTGRES_DB: taoforge
+      POSTGRES_PASSWORD: ${TAOFORGE_DB_PASSWORD:?set TAOFORGE_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taoforge -d taoforge"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  api:
+    image: taoforge-api:local
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      TAOFORGE_WALLET_ORIGIN: ${TAOFORGE_WALLET_ORIGIN:-http://127.0.0.1:3000}
+      DATABASE_URL: postgresql+psycopg://taoforge:${TAOFORGE_DB_PASSWORD}@db:5432/taoforge
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+  worker:
+    image: taoforge-api:local
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    command: ["python", "assessment_worker.py"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://taoforge:${TAOFORGE_DB_PASSWORD}@db:5432/taoforge
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.stat('/tmp/taoforge-worker-heartbeat').st_mtime < 90"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${TAOFORGE_WEB_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+volumes:
+  pgdata:
