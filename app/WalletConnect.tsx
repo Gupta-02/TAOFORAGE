@@ -2,6 +2,7 @@
 
 import {useEffect,useState} from 'react'
 import {Button} from './ui'
+import {BITTENSOR_TESTNET,transferTestnet} from './bittensor'
 
 export type WalletProvider = {
  request(input:{method:string,params?:unknown[]}):Promise<unknown>
@@ -103,6 +104,10 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
  const [nativeAccounts,setNativeAccounts]=useState<{address:string,name?:string}[]>([])
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
+ const [destination,setDestination]=useState('')
+ const [amount,setAmount]=useState('')
+ const [transferStatus,setTransferStatus]=useState('')
+ const [transferResult,setTransferResult]=useState('')
  useEffect(()=>{
   function announced(event:Event){
    const detail=(event as CustomEvent<Announcement>).detail
@@ -141,9 +146,11 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
   setNativeSession(undefined)
   setNativeAccounts([])
   try{
+   const {web3Enable,web3Accounts}=await import('@polkadot/extension-dapp')
+   await web3Enable('TaoForge')
    const session=await wallet.enable('TaoForge')
    if(!session.signer.signRaw)throw Error('This wallet does not support message signing.')
-   const accounts=(await session.accounts.get()).filter(account=>/^5[1-9A-HJ-NP-Za-km-z]{46,49}$/.test(account.address))
+   const accounts=(await web3Accounts()).filter(account=>/^5[1-9A-HJ-NP-Za-km-z]{46,49}$/.test(account.address)).map(account=>({address:account.address,name:account.meta.name}))
    if(!accounts.length)throw Error('Enable a Bittensor SS58 account in this wallet.')
    setNativeSession(session)
    sessionStorage.setItem('taoNative',name)
@@ -193,13 +200,21 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
 
  const available=[...wallets,...injected.filter(injectedWallet=>!wallets.some(wallet=>wallet.provider===injectedWallet.provider||wallet.name===injectedWallet.name))]
  return <section aria-label="Wallet options">
-  <p>Choose a wallet and approve the message to open your workspace.</p>
+  <p>Available in this browser</p>
   {Object.keys(nativeWallets).length>0&&<div>
    <h3>Bittensor wallets</h3>
    <div className="actions">{Object.entries(nativeWallets).map(([name,wallet])=><Button key={name}
     disabled={busy} onClick={()=>openNative(wallet,name)}>{name}</Button>)}</div>
    {nativeAccounts.map(account=><Button key={account.address} disabled={busy}
      onClick={()=>signNative(account.address)}>{account.name||'Account'} · {account.address.slice(0,6)}…{account.address.slice(-4)}</Button>)}
+   {nativeAccounts.map(account=><form key={'transfer-'+account.address} className="wallet-transfer" onSubmit={async event=>{event.preventDefault();setBusy(true);setError('');setTransferResult('');setTransferStatus('Preparing testnet transfer…');try{const result=await transferTestnet(account.address,destination,amount,setTransferStatus);setTransferResult(`${result.hash} · finalized in ${result.block}`)}catch(error){setError(error instanceof Error?error.message:'Testnet transfer failed.')}finally{setBusy(false)}}}>
+    <h4>TAO testnet transfer</h4><p>Network: {BITTENSOR_TESTNET}</p>
+    <label>Destination SS58<input required value={destination} onChange={event=>setDestination(event.target.value)} placeholder="5…" /></label>
+    <label>Amount (TAO)<input required inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.1" /></label>
+    <p>Preview: send {amount||'0'} TAO from {account.address.slice(0,8)}… to {destination?destination.slice(0,8)+'…':'destination'}.</p>
+    <Button disabled={busy||!destination||!amount}>Review and open wallet</Button>
+    {transferStatus&&<p role="status">{transferStatus}</p>}{transferResult&&<p role="status">Finalized: {transferResult}</p>}
+   </form>)}
   </div>}
   {available.length>0&&<h3>EVM wallets</h3>}
   <div className="actions">{available.map(wallet=><Button key={wallet.id} disabled={busy}
