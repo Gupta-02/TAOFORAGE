@@ -208,7 +208,7 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
   {Object.keys(nativeWallets).length>0&&<div>
    <h3>Bittensor wallets</h3>
    <div className="actions">{Object.entries(nativeWallets).map(([name,wallet])=><Button variant="soft" key={name}
-    disabled={busy} onClick={()=>openNative(wallet,name)}>{name}</Button>)}</div>
+    disabled={busy} onClick={()=>openNative(wallet,name)}>Connect TaoStats</Button>)}</div>
    {nativeAccounts.map(account=><Button variant="soft" key={account.address} disabled={busy}
      onClick={()=>signNative(account.address)}>{account.name||'Account'} · {account.address.slice(0,6)}…{account.address.slice(-4)}</Button>)}
    {nativeAccounts.length>0?<div className="wallet-forge-cta"><h4>Use this wallet with ForgeLab</h4><p>Run a deterministic incentive-security simulation, compare miner scores, and keep the transaction receipt separate from test evidence.</p><a className="btn soft" href="/workspace/forgelab">Open ForgeLab →</a></div>:<p className="wallet-forge-hint">Select a TaoStats account above to unlock ForgeLab and the testnet transfer controls.</p>}
