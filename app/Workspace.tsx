@@ -22,8 +22,9 @@ const versions=['Local simulation v1','Quality cap v2','Trusted scorer v1','Trus
 const isTrusted=(version:string)=>version.startsWith('Trusted scorer ')
 const scenarios=['Cached response','Quality mismatch','Boundary tie']
 async function api(path:string,body?:object){
- const res=await fetch('/api/v1/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:sessionStorage.taotoken||'','X-Workspace-ID':sessionStorage.taoWorkspace||'',...(body&&path.startsWith('reports/')?{'Idempotency-Key':crypto.randomUUID()}:{})},body:JSON.stringify(body)})
- if(res.status===401)sessionStorage.removeItem('taotoken')
+ const token=sessionStorage.taotoken||''
+ const res=await fetch('/api/v1/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:token,'X-Workspace-ID':sessionStorage.taoWorkspace||'',...(body&&path.startsWith('reports/')?{'Idempotency-Key':crypto.randomUUID()}:{})},body:JSON.stringify(body)})
+ if(res.status===401&&sessionStorage.taotoken===token)sessionStorage.removeItem('taotoken')
  const out=await res.json().catch(()=>({detail:'Local API unavailable'}))
  if(!res.ok)throw Error(typeof out.detail==='string'?out.detail:'Check the input values.')
  return out
@@ -69,7 +70,9 @@ export default function Workspace({start}:{start:string}){
  function useWallet(token:string){
   sessionStorage.removeItem('taoWorkspace')
   sessionStorage.taotoken=token
-  router.replace(workspacePath(0))
+  void refresh().then(()=>{
+   if(routeSection<0)router.replace(workspacePath(0))
+  }).catch(error=>fail(error instanceof Error?error.message:'Unable to load wallet workspace.'))
  }
  useEffect(()=>{if(start==='demo')location.href='/?workspace=wallet'},[])
  useEffect(()=>{
