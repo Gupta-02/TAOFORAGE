@@ -212,7 +212,7 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
    {nativeAccounts.map(account=><Button variant="soft" key={account.address} disabled={busy}
      onClick={()=>signNative(account.address)}>{account.name||'Account'} · {account.address.slice(0,6)}…{account.address.slice(-4)}</Button>)}
    {nativeAccounts.length>0?<p className="wallet-forge-hint">Select your TaoStats account above and approve the signature to open ForgeLab.</p>:<p className="wallet-forge-hint">Connect TaoStats to choose an account and unlock ForgeLab.</p>}
-   {nativeAccounts.map(account=><form key={'transfer-'+account.address} className="wallet-transfer" onSubmit={async event=>{event.preventDefault();setBusy(true);setError('');setTransferResult(undefined);setTransferStatus('Preparing testnet transfer…');try{const result=await transferTestnet(account.address,destination,amount,setTransferStatus);setTransferResult(result);setTransferStatus('Finalized — receipt verified')}catch(error){setError(error instanceof Error?error.message:'Testnet transfer failed.')}finally{setBusy(false)}}}>
+   {nativeAccounts.map(account=><form key={'transfer-'+account.address} className="wallet-transfer" onSubmit={async event=>{event.preventDefault();setBusy(true);setError('');setTransferResult(undefined);setTransferStatus('Preparing testnet transfer…');try{const result=await transferTestnet(account.address,destination,amount,setTransferStatus);setTransferResult(result);setTransferStatus('Finalized with successful transfer events')}catch(error){setTransferStatus('');setError(error instanceof Error?error.message:'Testnet transfer failed.')}finally{setBusy(false)}}}>
     <h4>TAO testnet transfer</h4><p>Network: {BITTENSOR_TESTNET}</p>
     <label>Destination SS58<input required value={destination} onChange={event=>setDestination(event.target.value)} placeholder="5…" /></label>
     <label>Amount (TAO)<input required inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.1" /></label>
@@ -222,7 +222,7 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
    </form>)}
   </div>}
   {Object.keys(nativeWallets).length===0&&<p role="status">TaoStats wallet is not detected. Install or enable the TaoStats wallet extension for Bittensor testnet access.</p>}
-  {busy&&<p role="status">Waiting for wallet approval…</p>}
+  {busy&&<p role="status">{transferStatus?'Processing testnet transaction…':'Waiting for wallet approval…'}</p>}
   {error&&<p role="alert">{error}</p>}
  </section>
 }
