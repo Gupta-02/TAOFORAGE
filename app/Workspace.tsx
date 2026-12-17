@@ -89,7 +89,7 @@ export default function Workspace({start}:{start:string}){
    <div className="wallet-connect-header"><span className="wallet-connect-mark" aria-hidden="true">τ</span>
     <h2>Connect wallet</h2><p>Choose a compatible wallet to access your TaoForge workspace.</p></div>
    <WalletConnect onConnected={useWallet}/>
-   <div className="wallet-connect-footer"><span>Signature-only access. Never share your seed phrase.</span></div>
+   <div className="wallet-connect-footer"><span>Signature-only access. A fresh visit requires a new TaoStats signature. Never share your seed phrase.</span></div>
   </div><BorderBeam duration={8} size={100}/></div></div>
  const items=state.items,runs=items.filter(x=>x.kind==='run'),adapters=[{subnet:'SN 01',version:versions[0]},...items.filter(x=>x.kind==='adapter').reverse().map(x=>x.data)]
  const current=adapters[index]||adapters[0],trusted=isTrusted(current.version)

@@ -9,11 +9,13 @@ import {ForgeFinale} from './PixelScenes'
 import Preview from './Preview'
 import Workspace from './Workspace'
 import {workspacePath} from './workspace-sections'
+import {clearWalletConnection} from './WalletConnect'
 const links=[['Subnet Explorer','/subnets'],['Product','#product'],['Solutions','#solutions'],['Documentation','#docs'],['Research','#research'],['Free','#free'],['GitHub','https://github.com/opentensor/bittensor']]
 const faq=[['Does TaoForge connect to mainnet?','Subnet Explorer reads public Finney metadata. ForgeLab runs local simulations. TaoForge never submits transactions or queries live miners.'],['Can I register my validator?','You can name a subnet and register a versioned local scoring model. Custom code execution is disabled.'],['How are weights calculated?','Each score is divided by the total of all eight scores in that run. These illustrative shares exclude consensus and do not predict emissions.'],['What does a verified fix mean?','The measured excess score disappeared on the selected fixture. Other inputs and production behavior still require independent review.']]
 export default function Home(){
  const [view,set]=useState(''),[menu,toggle]=useState(false)
  useEffect(()=>{const sync=()=>set(new URLSearchParams(location.search).get('workspace')||'');sync();window.onpopstate=sync;return ()=>{window.onpopstate=null}},[])
+ useEffect(()=>{if(!new URLSearchParams(location.search).get('workspace')){sessionStorage.removeItem('taotoken');sessionStorage.removeItem('taoWorkspace');clearWalletConnection()}},[])
  const router=useRouter()
  function open(name='wallet'){history.pushState({},'','/?workspace='+name);set(name);window.scrollTo({top:0,behavior:'instant'})}
  if(view)return <Workspace start={view}/>
