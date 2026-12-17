@@ -151,11 +151,11 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
   setNativeSession(undefined)
   setNativeAccounts([])
   try{
-   const {web3Enable,web3Accounts}=await import('@polkadot/extension-dapp')
+   const {web3Enable}=await import('@polkadot/extension-dapp')
    await web3Enable('TaoForge')
    const session=await wallet.enable('TaoForge')
    if(!session.signer.signRaw)throw Error('This wallet does not support message signing.')
-   const accounts=(await web3Accounts()).filter(account=>/^5[1-9A-HJ-NP-Za-km-z]{46,49}$/.test(account.address)).map(account=>({address:account.address,name:account.meta.name}))
+   const accounts=(await session.accounts.get()).filter(account=>/^5[1-9A-HJ-NP-Za-km-z]{46,49}$/.test(account.address)).map(account=>({address:account.address,name:account.name}))
    if(!accounts.length)throw Error('Enable a Bittensor SS58 account in this wallet.')
    setNativeSession(session)
    sessionStorage.setItem('taoNative',name)
