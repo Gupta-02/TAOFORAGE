@@ -101,6 +101,25 @@ async function walletRequest(path:string,body:object){
  return data
 }
 
+async function authenticatedRequest(path:string,body:object){
+ const token=sessionStorage.taotoken||''
+ if(!token)throw Error('Connect the TaoStats wallet before creating a transaction record.')
+ const response=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:token},body:JSON.stringify(body)})
+ const data=await response.json().catch(()=>null)
+ if(!response.ok)throw new Error(typeof data?.detail==='string'?data.detail:'Transaction record unavailable.')
+ return data
+}
+
+function amountInRao(value:string){
+ const trimmed=value.trim()
+ if(!/^\d+(\.\d{1,9})?$/.test(trimmed))throw Error('Enter a positive TAO amount.')
+ const [whole,fraction='']=trimmed.split('.')
+ const rao=BigInt(whole)*BigInt(1000000000)+BigInt((fraction+'000000000').slice(0,9))
+ if(rao<=BigInt(0))throw Error('Enter a positive TAO amount.')
+ if(rao>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Amount is too large for safe transaction recording.')
+ return Number(rao)
+}
+
 export default function WalletConnect({onConnected}:{onConnected:(token:string)=>void}){
  const [wallets,setWallets]=useState<Wallet[]>([])
  const [injected,setInjected]=useState<Wallet[]>([])
@@ -157,6 +176,9 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
    if(!session.signer.signRaw)throw Error('This wallet does not support message signing.')
    const accounts=(await session.accounts.get()).filter(account=>/^5[1-9A-HJ-NP-Za-km-z]{46,49}$/.test(account.address)).map(account=>({address:account.address,name:account.name}))
    if(!accounts.length)throw Error('Enable a Bittensor SS58 account in this wallet.')
+   // Complete ownership verification before exposing the account as connected.
+   // The extension may unlock first, then show a separate signature request.
+   await signSession(session,accounts[0].address)
    setNativeSession(session)
    sessionStorage.setItem('taoNative',name)
    setNativeAccounts(accounts)
@@ -164,21 +186,26 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
   finally{setBusy(false)}
  }
 
+ async function signSession(session:NativeSession,address:string){
+  if(!session?.signer.signRaw)throw Error('This wallet does not support message signing.')
+  const challenge=await walletRequest('bittensor/challenge',{address})
+  const {signature}=await session.signer.signRaw({address,data:hexMessage(challenge.message),type:'bytes'})
+  const {token}=await walletRequest('bittensor/verify',{address,nonce:challenge.nonce,signature})
+  selectedProvider=undefined
+  nativeUnsubscribe?.()
+  const unsubscribe=await session.accounts.subscribe?.(accounts=>{
+   if(!accounts.some(a=>a.address===address))window.dispatchEvent(new Event('taoforge:native-account-change'))
+  })
+  nativeUnsubscribe=unsubscribe
+  onConnected(token)
+ }
+
  async function signNative(address:string){
   if(!nativeSession?.signer.signRaw)return
   setBusy(true)
   setError('')
   try{
-   const challenge=await walletRequest('bittensor/challenge',{address})
-   const {signature}=await nativeSession.signer.signRaw({address,data:hexMessage(challenge.message),type:'bytes'})
-   const {token}=await walletRequest('bittensor/verify',{address,nonce:challenge.nonce,signature})
-   selectedProvider=undefined
-   nativeUnsubscribe?.()
-   const unsubscribe=await nativeSession.accounts.subscribe?.(accounts=>{
-    if(!accounts.some(a=>a.address===address))window.dispatchEvent(new Event('taoforge:native-account-change'))
-   })
-   nativeUnsubscribe=unsubscribe
-   onConnected(token)
+   await signSession(nativeSession,address)
   }catch(error){setError(error instanceof Error?error.message:'Wallet signature was cancelled.')}
   finally{setBusy(false)}
  }
@@ -212,7 +239,7 @@ export default function WalletConnect({onConnected}:{onConnected:(token:string)=
    {nativeAccounts.map(account=><Button variant="soft" key={account.address} disabled={busy}
      onClick={()=>signNative(account.address)}>{account.name||'Account'} · {account.address.slice(0,6)}…{account.address.slice(-4)}</Button>)}
    {nativeAccounts.length>0?<p className="wallet-forge-hint">Select your TaoStats account above and approve the signature to open ForgeLab.</p>:<p className="wallet-forge-hint">Connect TaoStats to choose an account and unlock ForgeLab.</p>}
-   {nativeAccounts.map(account=><form key={'transfer-'+account.address} className="wallet-transfer" onSubmit={async event=>{event.preventDefault();setBusy(true);setError('');setTransferResult(undefined);setTransferStatus('Preparing testnet transfer…');try{const result=await transferTestnet(account.address,destination,amount,setTransferStatus);setTransferResult(result);setTransferStatus('Finalized with successful transfer events')}catch(error){setTransferStatus('');setError(error instanceof Error?error.message:'Testnet transfer failed.')}finally{setBusy(false)}}}>
+   {nativeAccounts.map(account=><form key={'transfer-'+account.address} className="wallet-transfer" onSubmit={async event=>{event.preventDefault();setBusy(true);setError('');setTransferResult(undefined);setTransferStatus('Validating transaction…');try{const amount_rao=amountInRao(amount);const intent=await authenticatedRequest('transactions/intents',{network:'test',from_address:account.address,to_address:destination,amount_rao,idempotency_key:'browser-'+crypto.randomUUID()});setTransferStatus('Preparing testnet transfer…');const result=await transferTestnet(account.address,destination,amount,setTransferStatus);setTransferStatus('Recording verified submission…');await authenticatedRequest(`transactions/${intent.id}/submission`,{extrinsic_hash:result.hash});setTransferStatus('Recording finalized receipt…');await authenticatedRequest(`transactions/${intent.id}/receipt`,{extrinsic_hash:result.hash,block_hash:result.block,finalized:true,dispatch_success:true,events:result.events.map(value=>{const [module,name]=value.split('.',2);return {module,name,data:{}}})});setTransferStatus('Issuing verified ticket…');await authenticatedRequest(`transactions/${intent.id}/ticket`,{});setTransferResult(result);setTransferStatus('Finalized with successful transfer events')}catch(error){setTransferStatus('');setError(error instanceof Error?error.message:'Testnet transfer failed.')}finally{setBusy(false)}}}>
     <h4>TAO testnet transfer</h4><p>Network: {BITTENSOR_TESTNET}</p>
     <label>Destination SS58<input required value={destination} onChange={event=>setDestination(event.target.value)} placeholder="5…" /></label>
     <label>Amount (TAO)<input required inputMode="decimal" value={amount} onChange={event=>setAmount(event.target.value)} placeholder="0.1" /></label>

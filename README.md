@@ -8,7 +8,7 @@
 
 <p align="center">Stress-test incentive mechanisms, replay adversarial behavior, and verify mitigations with reproducible evidence.</p>
 
-<p align="center"><a href="https://github.com/Gupta-02/TAOFORAGE/actions">CI</a> · <a href="md/API_SPECIFICATION.md">API</a> · <a href="md/TAOFORGE_STARTUP_GUIDE.md">Setup guide</a> · <a href="md/TAOFORGE_ARCHITECTURE.md">Architecture</a> · <a href="md/HACKATHON_POSITIONING.md">Hackathon map</a></p>
+<p align="center"><a href="https://github.com/Gupta-02/TAOFORAGE/actions">CI</a> · <a href="docs/TAOFORGE_MASTER_IMPLEMENTATION_REPORT.md">Implementation report</a> · <a href="docs/TAOFORGE_OPERATIONS_RUNBOOK.md">Operations runbook</a> · <a href="docs/TAOFORGE_QA_REPORT.md">QA report</a></p>
 
 ## What TaoForge does
 
@@ -47,7 +47,7 @@ npm.cmd run dev
 
 Open <http://127.0.0.1:3000>. The API health endpoint is <http://127.0.0.1:8010/api/health>; interactive OpenAPI documentation is available at `/api/docs`.
 
-The complete startup and Docker instructions are in [TAOFORGE_STARTUP_GUIDE.md](md/TAOFORGE_STARTUP_GUIDE.md).
+The current operations and local verification instructions are in [TAOFORGE_OPERATIONS_RUNBOOK.md](docs/TAOFORGE_OPERATIONS_RUNBOOK.md).
 
 ## Verify the project
 
@@ -87,11 +87,11 @@ Generated logs, screenshots, build output, local databases, and secrets are excl
 - **Base Sepolia:** report attestation is an operator-controlled testnet flow and is separate from Bittensor scoring.
 - **External validators:** execution is restricted to approved, version-pinned artifacts and isolated workers. Do not enable external code until the security acceptance checks pass.
 
-Read [TAOFORGE_INTEGRATION_GUIDE.md](md/TAOFORGE_INTEGRATION_GUIDE.md) for configuration boundaries and [EXECUTION_SECURITY.md](md/EXECUTION_SECURITY.md) for the sandbox model.
+Read [TAOFORGE_SECURITY_AUDIT.md](docs/TAOFORGE_SECURITY_AUDIT.md) for security boundaries and [TAOFORGE_REMAINING_BLOCKERS.md](docs/TAOFORGE_REMAINING_BLOCKERS.md) for external dependencies.
 
 ## Current status
 
-TaoForge is an active hackathon build. The implementation is functional for local simulation, public subnet discovery, wallet sessions, reports, and read-only integrations. Live validator source access, paid integrations, and financial transactions remain explicitly bounded or incomplete. Evidence-backed status is maintained in [FEATURE_AUDIT.md](md/FEATURE_AUDIT.md), [FEATURE_TEST_RESULTS.md](md/FEATURE_TEST_RESULTS.md), and [MISSING_FEATURES.md](md/MISSING_FEATURES.md).
+TaoForge is an active hackathon build. The implementation is functional for local simulation, public subnet discovery, wallet sessions, reports, and read-only integrations. Live validator source access, paid integrations, and financial transactions remain explicitly bounded or incomplete. Evidence-backed status is maintained in [TAOFORGE_PROGRESS_REPORT.md](TAOFORGE_PROGRESS_REPORT.md) and [TAOFORGE_QA_REPORT.md](docs/TAOFORGE_QA_REPORT.md).
 
 ## Deployment layout
 
