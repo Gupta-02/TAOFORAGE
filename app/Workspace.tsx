@@ -151,9 +151,9 @@ export default function Workspace({start}:{start:string}){
  {page===8&&<><ReportPanel key={run.id} reports={items.filter(x=>x.kind==='report'&&x.data.run===run.id)} generate={()=>action(async()=>{await api('reports/'+run.id,{});await refresh()})} busy={busy}/><Button variant='soft' onClick={()=>download(run,fix,replay,true)}>Download technical report</Button></>}
  <Comparison result={result} fixed={fix?.result}/>
  {(page===5||page===7)&&<article><h3>{page===5?'Replay history':'Verification history'}</h3>{items.filter(x=>x.kind===(page===5?'replay':'fix')&&x.data.run===run.id).map(x=><p key={x.id}>{new Date(x.created).toLocaleString()} · {page===5?(x.data.match?'Outputs match':'Output mismatch'):(x.data.verified?'Fixed under tested conditions':'Still reproducible')+' · '+x.data.note}</p>)}</article>}
+ <div className="actions">{[5,7,8].filter(i=>i!==page).map(i=><Button key={i} variant="soft" onClick={()=>switchPage(i)}>{pages[i]}</Button>)}</div></>)}
  {page===11&&<TicketVault/>}
  {page===12&&<WalletIntelligence request={api}/>} 
- <div className="actions">{[5,7,8].filter(i=>i!==page).map(i=><Button key={i} variant="soft" onClick={()=>switchPage(i)}>{pages[i]}</Button>)}</div></>)}
  {page===9&&<><TaostatsStatus request={api}/><TaostatsResearch request={api}/><CoPayPanel request={api}/><ExternalPanel request={api}/><article><h3>Local simulation · Connected</h3><p>JSON evidence export is available in Replay Engine. Read-only Bittensor discovery is available in Subnet Explorer.</p><button onClick={()=>go(5)}>Replay Engine →</button></article></>}
  {page===10&&<article><h3>Appearance</h3>{account}<h3>Activity log</h3>{items.map(x=><p key={x.id}>{new Date(x.created).toLocaleString()} · {x.kind} {x.kind==='audit'&&x.data}</p>)}</article>}</main></div>
 }
